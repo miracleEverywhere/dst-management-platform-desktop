@@ -1,7 +1,7 @@
 {
   "name": "dmp-desktop",
   "private": true,
-  "version": "v3.2.1",
+  "version": "v3.2.3",
   "description": "饥荒管理平台",
   "homepage": "https://github.com/miracleEverywhere/dst-management-platform-desktop",
   "license": "MIT",
@@ -10,19 +10,27 @@
     "email": "763483966@qq.com",
     "url": "https://github.com/miracleEverywhere/dst-management-platform-desktop"
   },
-  "main": "electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint . --fix",
     "preview": "vite preview",
+    "check:adapter": "node scripts/check-tauri-adapter.mjs",
+    "check:rust": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "tauri:build:win": "tauri build --bundles nsis",
+    "tauri:build:mac": "tauri build --bundles dmg",
     "build:icons": "tsx src/plugins/iconify/build-icons.js",
-    "electron:build": "vite build && electron-builder",
     "postinstall": "pnpm run build:icons"
   },
   "dependencies": {
     "@floating-ui/dom": "1.6.8",
     "@iconify-json/bxl": "^1.1.10",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "^2",
+    "@tauri-apps/plugin-http": "^2",
     "@vueuse/core": "^10.11.1",
     "@vueuse/math": "^10.11.1",
     "axios": "^1.20.0",
@@ -30,7 +38,6 @@
     "crypto-js": "^4.2.0",
     "dompurify": "^3.4.17",
     "echarts": "^6.1.0",
-    "electron-store": "^8.0.0",
     "js-bbcode-parser": "^5.1.0",
     "lodash": "4.17.23",
     "lua-format": "^1.5.2",
@@ -48,33 +55,27 @@
     "vue-prism-component": "^2.0.0",
     "vue-router": "^4.5.0",
     "vue3-count-to": "^1.1.2",
-    "vue3-perfect-scrollbar": "^2.0.0",
     "vuetify": "3.12.1",
-    "webfontloader": "^1.6.28",
-    "xterm": "^5.3.0",
-    "xterm-addon-fit": "^0.8.0"
+    "webfontloader": "^1.6.28"
   },
   "devDependencies": {
     "@antfu/utils": "^0.7.10",
-    "@stylistic/eslint-plugin": "^4.0.0",
     "@iconify-json/ri": "^1.2.10",
     "@iconify/tools": "^4.0.7",
     "@iconify/utils": "^2.1.13",
     "@iconify/vue": "4.1.2",
+    "@stylistic/eslint-plugin": "^4.0.0",
+    "@tauri-apps/cli": "^2",
     "@vitejs/plugin-vue": "^6.0.7",
     "@vitejs/plugin-vue-jsx": "^5.1.5",
-    "electron": "^42.10.0",
-    "electron-builder": "^26.15.3",
-    "electron-devtools-installer": "^4.0.0",
     "eslint": "10.4.0",
-    "globals": "^16.0.0",
     "eslint-import-resolver-typescript": "^4.0.0",
     "eslint-plugin-import-x": "^4.6.0",
     "eslint-plugin-promise": "^7.0.0",
     "eslint-plugin-regexp": "^2.6.0",
     "eslint-plugin-sonarjs": "^4.0.0",
     "eslint-plugin-vue": "^10.0.0",
-    "vue-eslint-parser": "^10.3.0",
+    "globals": "^16.0.0",
     "postcss-html": "^1.7.0",
     "postcss-scss": "^4.0.9",
     "sass": "~1.76.0",
@@ -85,11 +86,11 @@
     "unplugin-vue-components": "^0.27.5",
     "vite": "^8.0.16",
     "vite-plugin-compression2": "^2.3.1",
-    "vite-plugin-electron": "^0.29.0",
     "vite-plugin-image-optimizer": "^2.0.3",
     "vite-plugin-vue-layouts": "^0.11.0",
     "vite-plugin-vuetify": "2.1.3",
-    "vite-svg-loader": "^5.1.1"
+    "vite-svg-loader": "^5.1.1",
+    "vue-eslint-parser": "^10.3.0"
   },
   "resolutions": {
     "postcss": "^8",
@@ -100,46 +101,5 @@
     "postcss": "^8",
     "stylelint-order": "6.0.3",
     "@types/video.js": "^7"
-  },
-  "build": {
-    "productName": "饥荒管理平台",
-    "appId": "Miracle",
-    "copyright": "Miracle © 2026",
-    "compression": "maximum",
-    "asar": true,
-    "directories": {
-      "output": "release/"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": true,
-      "deleteAppDataOnUninstall": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "饥荒管理平台",
-      "allowToChangeInstallationDirectory": true
-    },
-    "win": {
-      "icon": "./public/favicon.ico",
-      "artifactName": "DMP-v${version}-${platform}-amd64.${ext}",
-      "target": [
-        {
-          "target": "nsis"
-        }
-      ]
-    },
-    "mac": {
-      "icon": "./public/icon.icns",
-      "artifactName": "DMP-v${version}-${platform}-arm64.${ext}",
-      "target": "dmg"
-    },
-    "linux": {
-      "icon": "./public/icon.png",
-      "artifactName": "DMP-v${version}-${platform}-amd64.${ext}",
-      "target": [
-        "AppImage"
-      ],
-      "category": "Utility"
-    }
   }
 }

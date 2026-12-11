@@ -4,13 +4,15 @@
     icon="ri-refresh-line"
     color="default"
     variant="text"
-    @click="ElectronApi.window.reload()"
+    @click="desktop.window.reload()"
   />
 </template>
 
 <script setup>
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
 import { useI18n } from "vue-i18n"
+
+const desktop = getDesktop()
 
 const { t } = useI18n()
 </script>

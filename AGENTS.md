@@ -4,42 +4,77 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## Project Overview
 
-Don't Starve Together Management Platform (饥荒管理平台) — an Electron desktop app for remotely managing DST game servers. It connects to a backend API server ([dst-management-platform-api](https://github.com/miracleEverywhere/dst-management-platform-api)).
+Don't Starve Together Management Platform (饥荒管理平台) — a Tauri 2 desktop app for remotely managing DST game servers. It connects to a backend API server ([dst-management-platform-api](https://github.com/miracleEverywhere/dst-management-platform-api)).
 
 ## Commands
 
 ```bash
-pnpm dev              # Start Vite dev server (port 5174)
-pnpm build            # Build for web
+pnpm dev              # Start Vite dev server (port 5174) — `pnpm tauri:dev` launches it too
+pnpm build            # Build the renderer into dist/ (Tauri's frontendDist)
 pnpm lint             # ESLint with auto-fix
 pnpm preview          # Preview production build
-pnpm electron:build   # Build for web then package with electron-builder
+pnpm check:adapter    # Offline unit checks for the Tauri axios adapter
+pnpm check:rust       # cargo check for src-tauri
+
+pnpm tauri:dev        # Run the desktop app (Tauri) in dev mode
+pnpm tauri:build      # Package with the Tauri bundler
+pnpm tauri:build:win  # Package NSIS installer (Windows)
+pnpm tauri:build:mac  # Package DMG (macOS)
 ```
 
 There is no test runner configured in this project.
 
+### Desktop integration layer (read before touching native features)
+
+Desktop capabilities are exposed **only** through `src/platform` (`getDesktop()`); the contract is
+frozen in `src/platform/contract.js`. Never touch `window.electronAPI` or `window.__TAURI_INTERNALS__`
+from components or views.
+
+- `src/platform/index.js` picks the implementation at runtime (`tauri` in the desktop app, `web` in a plain browser).
+- `src/platform/net/tauri.js` is an **axios adapter** that sends requests through Rust
+  (`tauri-plugin-http`). This is mandatory: the DMP API has no CORS headers, so a request issued
+  from inside the Tauri WebView would be blocked.
+- There is no Electron code any more: `electron/` has been deleted. Do not reintroduce
+  `window.electronAPI`-style bridges; extend the contract instead.
+- `src-tauri/` holds the Rust shell (two windows, tray, close-to-tray, native commands).
+
 ## Tech Stack
 
-- **Desktop**: Electron 42 (two-window app via `vite-plugin-electron`)
+- **Desktop**: Tauri 2 (`src-tauri/` Rust shell) rendered by WebView2 / WKWebView
 - **UI**: Vue 3 (Composition API, `<script setup>`), Vuetify 3, Sass/SCSS
 - **State**: Pinia with `pinia-plugin-persistedstate` (persists to localStorage with `dmp-` prefix)
-- **Routing**: Vue Router 4 (hash mode — required by Electron's `file://` protocol)
-- **HTTP**: Axios with dynamic `baseURL` set from the active connection
+- **Routing**: Vue Router 4 (hash mode — works under Tauri's custom `tauri://localhost` protocol)
+- **HTTP**: Axios with dynamic `baseURL`; in Tauri an adapter sends requests through Rust (`tauri-plugin-http`) because the DMP API has no CORS headers
 - **i18n**: vue-i18n (zh/en)
 - **Build**: Vite 8, pnpm
 
-## Electron: Two-Window Architecture
+## Tauri: Two-Window Architecture
 
-The app uses two separate `BrowserWindow` instances, only one visible at a time:
+The Rust shell (`src-tauri/src/lib.rs`) creates two `WebviewWindow`s, only one visible at a time:
 
-| Window | Purpose | Default Route | Size |
-|--------|---------|--------------|------|
-| `winEntry` | Login / server connection setup | `/#/entry` | 1090×800 |
-| `winDashboard` | Main management interface | `/#/rooms` | 1600×1080 |
+| Window | Label | Purpose | Default Route | Size |
+|--------|-------|---------|--------------|------|
+| entry | `entry` | Login / server connection setup | `/#/entry` | 1090×800 |
+| dashboard | `dashboard` | Main management interface | `/#/rooms` | 1600×1080 |
 
-Windows switch via IPC channels (`open-dashboard-window`, `open-entry-window`) defined in `electron/main.js`. The preload script (`electron/preload.js`) exposes `window.electronAPI` via `contextBridge` with methods for store access, navigation, file downloads, theme changes, and opening external URLs. The renderer wraps these in the `ElectronApi` static class (`src/utils/electronApi.js`).
+The renderer talks to the shell through `src/platform` (`getDesktop()`), never through raw IPC:
 
-Window close is intercepted — the app minimizes to the system tray instead of quitting. The tray icon right-click menu provides the actual quit option.
+| Renderer call | Rust command / event |
+|---|---|
+| `desktop.window.dashboard()` | `show_window` (`reload` + `route`) |
+| `desktop.window.entry()` | `show_window` (`reload` + `route`) |
+| `desktop.window.reload()` | `reload_window` |
+| `desktop.window.themeChange()` | `set_theme` |
+| `desktop.browser.open()` | `open_external` |
+| `desktop.download.file()` | dialog plugin + `download_file` (streaming, taskbar progress) |
+| `desktop.events.onNavigate()` | `navigate` event emitted by the shell |
+
+Closing a window is intercepted: the window hides to the system tray instead of quitting. The tray menu
+(重新载入 / 打开 / 关于 / 退出) owns the real quit action. Tauri has no `autoHideMenuBar` equivalent, so on
+Windows no application menu is installed — only the tray menu exists. macOS keeps a standard app menu.
+
+Capabilities live in `src-tauri/capabilities/default.json`; the HTTP scope is intentionally wide
+(`http://**`, `https://**`) because server addresses are entered by the user at runtime.
 
 ## Route Architecture
 
@@ -48,7 +83,7 @@ Hash-mode routing with two layout groups:
 - **`default.vue` layout** (`src/layouts/default.vue`) — wraps pages in `DefaultLayoutWithVerticalNav` (sidebar + header + footer). Used by: rooms, dashboard, game settings (base/mod/player), tools (backup/announce/map/snapshot), logs (game/chat/download/steam/access/runtime/clean), upload, install, platform.
 - **`blank.vue` layout** (`src/layouts/blank.vue`) — minimal wrapper. Used by: entry (login), 404 catch-all.
 
-All route components are lazy-loaded. The router listens for `force-navigate` IPC events from the Electron main process (used to redirect to `/dashboard` when the dashboard window is shown in production).
+All route components are lazy-loaded. The router listens for the `navigate` event emitted by the Rust shell (used to redirect to `/dashboard` when the dashboard window is shown).
 
 ## State Management (Pinia)
 
@@ -84,9 +119,10 @@ src/
 ├── languages/         # i18n locale files (lang-zh.js, lang-en.js)
 ├── layouts/           # default.vue and blank.vue (thin wrappers over @layouts components)
 ├── plugins/           # router/, store/, vuetify/, i18n/, iconify/ — auto-registered via import.meta.glob
-│   ├── router/        # routes.js (route definitions), index.js (router creation + IPC listener)
+│   ├── router/        # routes.js (route definitions), index.js (router creation + navigate listener)
 │   └── store/         # global.js, user.js, index.js (Pinia creation)
-├── utils/             # axios.js (HTTP client), electronApi.js (IPC wrapper), snackbar.js, eventBus.js, tools.js
+├── platform/          # desktop capability facade: contract.js, detect.js, desktop/{tauri,web,store}.js, net/tauri.js
+├── utils/             # axios.js (HTTP client), sse.js, logStream.js, snackbar.js, eventBus.js, tools.js
 └── views/             # Page components: entry/, dashboard/, rooms/, game/, tools/, logs/, upload/, install/, platform/, profile/
 ```
 

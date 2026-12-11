@@ -23,7 +23,7 @@ export default defineComponent({
 
       // Force repaint to make sure the
       // animation is triggered correctly.
-
+       
       getComputedStyle(element).height
 
       // Trigger the animation.
@@ -47,7 +47,7 @@ export default defineComponent({
 
       // Force repaint to make sure the
       // animation is triggered correctly.
-
+       
       getComputedStyle(element).height
       requestAnimationFrame(() => {
         element.style.height = '0px'

@@ -17,11 +17,8 @@
 // Misc
 @use "misc";
 
-// Dark
-@use "dark";
-
 // libs
-@use "libs/perfect-scrollbar";
+@use "libs/scrollbar";
 
 a {
   color: rgb(var(--v-theme-primary));

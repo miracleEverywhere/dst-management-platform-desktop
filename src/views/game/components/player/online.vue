@@ -195,14 +195,14 @@ const getOnlinePlayers = () => {
 }
 
 const headers = [
-  { key: 'uid', title: t('game.player.online.header.uid') },
-  { key: 'nickname', title: t('game.player.online.header.nickname') },
-  { key: 'prefab', title: t('game.player.online.header.prefab') },
-  { key: 'playerAge', title: t('game.player.online.header.playerAge') },
-  { key: 'netScore', title: t('game.player.online.header.netScore') },
-  { key: 'color', title: t('game.player.online.header.color'), minWidth: '100px' },
-  { key: 'netID', title: t('game.player.online.header.netID') },
-  { key: 'actions', title: t('game.player.online.header.actions') },
+  { key: 'uid', title: t('game.player.online.header.uid'), minWidth: 120 },
+  { key: 'nickname', title: t('game.player.online.header.nickname'), minWidth: 120 },
+  { key: 'prefab', title: t('game.player.online.header.prefab'), minWidth: 120 },
+  { key: 'playerAge', title: t('game.player.online.header.playerAge'), minWidth: 120 },
+  { key: 'netScore', title: t('game.player.online.header.netScore'), minWidth: 120 },
+  { key: 'color', title: t('game.player.online.header.color'), minWidth: 100 },
+  { key: 'netID', title: t('game.player.online.header.netID'), minWidth: 140 },
+  { key: 'actions', title: t('game.player.online.header.actions'), minWidth: 120 },
 ]
 
 const actionsLoading = ref(false)

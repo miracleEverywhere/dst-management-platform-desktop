@@ -14,15 +14,19 @@ export const routes = [
       },
       {
         path: 'game/base',
-        component: () => import('@/views//game/base.vue'),
+        component: () => import('@/views/game/base.vue'),
       },
       {
         path: 'game/mod',
-        component: () => import('@/views//game/mod.vue'),
+        component: () => import('@/views/game/mod.vue'),
       },
       {
         path: 'game/player',
         component: () => import('@/views/game/player.vue'),
+      },
+      {
+        path: 'game/favorite',
+        component: () => import('@/views/game/favorite.vue'),
       },
       {
         path: 'tools/backup',
@@ -41,8 +45,16 @@ export const routes = [
         component: () => import('@/views/tools/snapshot.vue'),
       },
       {
+        path: 'tools/token',
+        component: () => import('@/views/tools/token.vue'),
+      },
+      {
         path: 'tools/tmi',
         component: () => import('@/views/tools/tmi.vue'),
+      },
+      {
+        path: 'tools/ai-diagnosis',
+        component: () => import('@/views/tools/ai-diagnosis.vue'),
       },
       {
         path: 'tools/aichat',
@@ -51,6 +63,10 @@ export const routes = [
       {
         path: 'tools/room_metrics',
         component: () => import('@/views/tools/room_metrics.vue'),
+      },
+      {
+        path: 'tools/lobby',
+        component: () => import('@/views/tools/lobby.vue'),
       },
       {
         path: 'logs/game',

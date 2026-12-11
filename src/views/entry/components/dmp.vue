@@ -332,13 +332,12 @@ import { generateUUID, parseJwt } from "@/utils/tools"
 import { showSnackbar } from "@/utils/snackbar"
 import useGlobalStore from "@store/global"
 import useUserStore from "@store/user"
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
 import { DB_KEY } from "@/config"
 import { sleep } from "@antfu/utils"
 import dashboardApi from "@/api/dashboard.js"
 import platformApi from "@/api/platform"
 import { useI18n } from "vue-i18n"
-
 
 const props = defineProps({
   dmp: {
@@ -356,6 +355,10 @@ const props = defineProps({
     default: 0,
   },
 })
+
+
+const desktop = getDesktop()
+
 
 const globalStore = useGlobalStore()
 const userStore = useUserStore()
@@ -488,7 +491,7 @@ const handleAdd = async event => {
     selectedRoomName: '',
   }
 
-  ElectronApi.store.append(DB_KEY.dmps, newConfig)
+  desktop.store.append(DB_KEY.dmps, newConfig)
   showSnackbar(t('entry.createSuccess'), 'success')
   dialog.value = false
   loading.value = false
@@ -520,7 +523,7 @@ const handleUpdate = async event => {
     protocol: addForm.value.protocol,
   }
 
-  const dbValue = ElectronApi.store.get(DB_KEY.dmps)
+  const dbValue = desktop.store.get(DB_KEY.dmps)
 
   // 1. 找到目标对象的索引
   const targetIndex = dbValue.findIndex(item => item.id === newConfig.id)
@@ -530,7 +533,7 @@ const handleUpdate = async event => {
     dbValue[targetIndex] = { ...dbValue[targetIndex], ...newConfig }
     console.log(dbValue)
   }
-  ElectronApi.store.set(DB_KEY.dmps, dbValue)
+  desktop.store.set(DB_KEY.dmps, dbValue)
   showSnackbar(t('entry.updateSuccess'), 'success')
   dialogEdit.value = false
   await sleep(2000)
@@ -539,13 +542,13 @@ const handleUpdate = async event => {
 }
 
 const handleDelete = async () => {
-  const dbValue = ElectronApi.store.get(DB_KEY.dmps)
+  const dbValue = desktop.store.get(DB_KEY.dmps)
   const targetIndex = dbValue.findIndex(item => item.id === dmp.value.id)
 
   if (targetIndex !== -1) {
     // 2. 使用 splice 方法删除目标对象
     dbValue.splice(targetIndex, 1) // 从 targetIndex 开始删除 1 个元素
-    ElectronApi.store.set(DB_KEY.dmps, dbValue)
+    desktop.store.set(DB_KEY.dmps, dbValue)
     showSnackbar(t('entry.deleteSuccess'), 'success')
     await sleep(2000)
     location.reload()
@@ -601,7 +604,7 @@ const handleGotoDashboard = () => {
 
   userStore.userInfo.role = 'admin'
 
-  ElectronApi.window.dashboard()
+  desktop.window.dashboard()
 }
 
 const getProgressColor = n => {

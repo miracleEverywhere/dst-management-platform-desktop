@@ -117,6 +117,16 @@ const menus = [
         "icon": "ri-ghost-line",
         "links": null,
       },
+      {
+        "id": 304,
+        "type": "link",
+        "section": "",
+        "title": "gameFavorite",
+        "to": "/game/favorite",
+        "component": "game/favorite",
+        "icon": "ri-bookmark-3-line",
+        "links": null,
+      },
     ],
   },
   {
@@ -209,6 +219,17 @@ const menus = [
         "links": null,
       },
       {
+        "id": 609,
+        "type": "link",
+        "section": "",
+        "title": "toolsAIDiagnosis",
+        "to": "/tools/ai-diagnosis",
+        "component": "tools/ai-diagnosis",
+        "icon": "ri-stethoscope-line",
+        "badgeContent": "Beta",
+        "links": null,
+      },
+      {
         "id": 607,
         "type": "link",
         "section": "",
@@ -226,8 +247,18 @@ const menus = [
         "to": "/tools/room_metrics",
         "component": "tools/room_metrics",
         "icon": "ri-dashboard-2-line",
-        "links": null
-      }
+        "links": null,
+      },
+      {
+        "id": 610,
+        "type": "link",
+        "section": "",
+        "title": "toolsLobby",
+        "to": "/tools/lobby",
+        "component": "tools/lobby",
+        "icon": "ri-radar-line",
+        "links": null,
+      },
     ],
   },
   {

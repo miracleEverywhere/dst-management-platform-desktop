@@ -1,6 +1,10 @@
 <script setup>
 const themes = [
   {
+    name: 'system',
+    icon: 'ri-dmp-theme-auto',
+  },
+  {
     name: 'light',
     icon: 'ri-sun-line',
   },

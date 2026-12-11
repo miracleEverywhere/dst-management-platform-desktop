@@ -36,27 +36,29 @@ import Github from "@/layouts/components/Github.vue"
 import LangSelect from "@/layouts/components/LangSelect.vue"
 import Document from "@/layouts/components/Document.vue"
 import NavbarThemeSwitcher from "@/layouts/components/NavbarThemeSwitcher.vue"
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
 import { DB_KEY } from "@/config"
 import useGlobalStore from "@store/global"
 import Dmp from "@/views/entry/components/dmp.vue"
 import Refresh from "@/layouts/components/Refresh.vue"
+
+const desktop = getDesktop()
 
 const globalStore = useGlobalStore()
 
 const dmps = ref([])
 
 const getDmps = () => {
-  const dbConfigs = ElectronApi.store.get(DB_KEY.dmps) || []
+  const dbConfigs = desktop.store.get(DB_KEY.dmps) || []
   if (dbConfigs.length === 0) {
-    ElectronApi.store.set(DB_KEY.dmps, [])
+    desktop.store.set(DB_KEY.dmps, [])
   } else {
     dmps.value = dbConfigs
   }
 }
 
 onMounted(() => {
-  // ElectronApi.store.clear()
+  // desktop.store.clear()
   getDmps()
 })
 </script>

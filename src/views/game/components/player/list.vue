@@ -10,6 +10,25 @@
         </span>
         <div>
           <v-btn
+            v-if="cloudKind && mobile"
+            v-tooltip="t('cloud.gameEntry.selectMobile')"
+            class="mr-2"
+            color="primary"
+            size="small"
+            icon="ri-cloud-line"
+            :loading="listChangeLoading"
+            @click="cloudDialogVisible = true"
+          />
+          <v-btn
+            v-else-if="cloudKind"
+            class="mr-2"
+            color="primary"
+            :loading="listChangeLoading"
+            @click="cloudDialogVisible = true"
+          >
+            {{ cloudKind === 'admin' ? t('cloud.gameEntry.selectAdmin') : t('cloud.gameEntry.selectSlot') }}
+          </v-btn>
+          <v-btn
             v-if="props.listType === 'blocklist' && !mobile"
             :loading="listChangeLoading"
             class="mr-2"
@@ -71,6 +90,16 @@
             </v-dialog>
           </v-btn>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.import.title')"
+            class="mr-2"
+            color="success"
+            size="small"
+            icon="ri-upload-2-line"
+            @click="handleOpenImportDialog"
+          />
+          <v-btn
+            v-else
             class="mr-2"
             color="success"
             @click="handleOpenImportDialog"
@@ -100,6 +129,17 @@
             </v-card>
           </v-dialog>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.deleteAll')"
+            class="mr-2"
+            color="error"
+            size="small"
+            icon="ri-delete-bin-line"
+            :loading="listChangeLoading"
+            @click="confirmSettings.visible = true"
+          />
+          <v-btn
+            v-else
             color="error"
             class="mr-2"
             :loading="listChangeLoading"
@@ -108,6 +148,15 @@
             {{ t('game.player.list.deleteAll') }}
           </v-btn>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.refresh')"
+            color="default"
+            size="small"
+            icon="ri-refresh-line"
+            @click="getListData(true)"
+          />
+          <v-btn
+            v-else
             color="default"
             @click="getListData(true)"
           >
@@ -187,6 +236,15 @@
     @confirm="handleConfirm"
     @cancel="confirmSettings.visible = false"
   />
+
+  <cloud-game-entry-dialog
+    v-model="cloudDialogVisible"
+    :kind="cloudKind || 'admin'"
+    :title="cloudDialogTitle"
+    :existing="listData"
+    :loading="listChangeLoading"
+    @confirm="handleCloudConfirm"
+  />
 </template>
 
 <script setup>
@@ -194,6 +252,7 @@ import useGlobalStore from "@store/global.js"
 import { useDisplay } from "vuetify/framework"
 import { useI18n } from "vue-i18n"
 import playerApi from "@/api/player"
+import CloudGameEntryDialog from "@/components/cloud/CloudGameEntryDialog.vue"
 import { showSnackbar } from "@/utils/snackbar"
 
 const props = defineProps({
@@ -213,6 +272,41 @@ const { t } = useI18n()
 
 const listData = ref([])
 const getListDataLoading = ref(false)
+
+const cloudKind = computed(() => {
+  if (props.listType === 'adminlist') return 'admin'
+  if (props.listType === 'whitelist') return 'slot'
+
+  return ''
+})
+
+const cloudDialogTitle = computed(() => {
+  return cloudKind.value === 'slot'
+    ? t('cloud.gameEntry.titleSlot')
+    : t('cloud.gameEntry.titleAdmin')
+})
+
+const cloudDialogVisible = ref(false)
+
+const handleCloudConfirm = uids => {
+  if (uids.length === 0) return
+
+  listChangeLoading.value = true
+
+  const reqForm = {
+    roomID: globalStore.room.id,
+    listType: props.listType,
+    uids: uids,
+    actionType: 'add',
+  }
+
+  playerApi.list.post(reqForm).then(response => {
+    showSnackbar(response.message)
+    getListData()
+  }).finally(() => {
+    listChangeLoading.value = false
+  })
+}
 
 const getListData = (tip=false) => {
   getListDataLoading.value = true

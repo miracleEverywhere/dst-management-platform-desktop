@@ -7,6 +7,7 @@
         append-inner-icon="ri-search-line"
         class="mr-4"
         :loading="getRoomsLoading"
+        :placeholder="t('placeholders.rooms.search')"
         @click:append-inner="getRooms"
         @keyup.enter="getRooms"
       />
@@ -135,6 +136,21 @@
                       </v-list-item-title>
                     </v-list-item>
                     <v-list-item
+                      class="text-primary"
+                      :disabled="room.gameName===''"
+                      @click="openFavorite(room)"
+                    >
+                      <template #prepend>
+                        <v-icon
+                          icon="ri-bookmark-3-line"
+                          size="22"
+                        />
+                      </template>
+                      <v-list-item-title>
+                        {{ t('rooms.card.success.header.menu.favorite') }}
+                      </v-list-item-title>
+                    </v-list-item>
+                    <v-list-item
                       class="text-error"
                       :disabled="userStore.userInfo.role!=='admin'"
                       @click="handleAction('delete', room)"
@@ -212,12 +228,25 @@
                         </span>
                       </v-col>
                       <v-col cols="6">
-                        <v-chip
-                          color="info"
-                          label
+                        <v-badge
+                          :model-value="(bannedModHitsMap[room.id]?.length || 0)>0"
+                          color="error"
+                          dot
                         >
-                          {{ room.modInOne?parseModLua(room.modData).length:parseModLua(room.worlds[0].modData).length }}
-                        </v-chip>
+                          <v-chip
+                            color="info"
+                            label
+                          >
+                            {{ room.modInOne?parseModLua(room.modData).length:parseModLua(room.worlds[0].modData).length }}
+                            <v-tooltip
+                              v-if="bannedModHitsMap[room.id]?.length"
+                              activator="parent"
+                              location="top"
+                            >
+                              {{ t('rooms.card.success.text.left.modNumBannedTip', { count: bannedModHitsMap[room.id].length, ids: bannedModHitsMap[room.id].join(', ') }) }}
+                            </v-tooltip>
+                          </v-chip>
+                        </v-badge>
                       </v-col>
                     </v-row>
                     <v-row>
@@ -360,6 +389,52 @@
     @confirm="deleteRoom"
     @cancel="confirmVisible=false"
   />
+  <v-dialog
+    v-model="favoriteVisible"
+    max-width="460"
+    persistent
+  >
+    <v-card :title="t('game.favorite.save.title')">
+      <v-card-text>
+        <v-text-field
+          :model-value="favoriteRoom?.gameName"
+          :label="t('game.favorite.save.gameName')"
+          readonly
+          variant="outlined"
+          density="compact"
+          :placeholder="t('game.favorite.save.gameName')"
+        />
+        <v-text-field
+          v-model="favoriteForm.remark"
+          :label="t('game.favorite.save.remark')"
+          :placeholder="t('game.favorite.save.remarkPlaceholder')"
+          maxlength="100"
+          persistent-placeholder
+          counter
+          class="mt-4"
+        />
+        <div class="text-caption text-medium-emphasis">
+          {{ t('game.favorite.save.tip') }}
+        </div>
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn
+          variant="text"
+          @click="favoriteVisible=false"
+        >
+          {{ t('game.favorite.cancel') }}
+        </v-btn>
+        <v-btn
+          color="primary"
+          :loading="favoriteLoading"
+          @click="createFavorite"
+        >
+          {{ t('game.favorite.confirm') }}
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </template>
 
 <script setup>
@@ -369,7 +444,7 @@ import { CountTo } from "vue3-count-to"
 import useUserStore from "@store/user"
 import useGlobalStore from "@store/global"
 import { useI18n } from "vue-i18n"
-import { debounce, parseModLua, truncateString } from "@/utils/tools"
+import { debounce, findBannedModIDs, parseModLua, truncateString } from "@/utils/tools"
 import { showSnackbar } from "@/utils/snackbar"
 import { useRouter } from "vue-router"
 import eventBus from '@/utils/eventBus'
@@ -423,21 +498,57 @@ const getRooms = async () => {
   getRoomsLoading.value = false
 }
 
-const handleCreate = async event => {
-  createLoading.value = true
+const favoriteVisible = ref(false)
+const favoriteLoading = ref(false)
+const favoriteRoom = ref(null)
 
-  const results = await event
-  if (!results.valid) {
-    createLoading.value = false
-    
-    return
+const bannedModIDs = ref([])
+
+// 按房间缓存命中的屏蔽模组，避免模板里重复解析 modoverrides.lua
+const bannedModHitsMap = computed(() => {
+  const map = {}
+
+  for (const room of rooms.value) {
+    const modData = room.modInOne ? room.modData : room.worlds?.[0]?.modData
+
+    map[room.id] = findBannedModIDs(modData, bannedModIDs.value)
   }
-  roomApi.base.post(createForm.value).then(response => {
-    createDialog.value = false
-    getRooms()
+
+  return map
+})
+
+// 屏蔽名单对所有用户可读，用于在模组个数上提示已启用的屏蔽模组
+const getBannedModIDs = async () => {
+  try {
+    const response = await modApi.banned.get()
+
+    bannedModIDs.value = Array.isArray(response.data) ? response.data : []
+  } catch {
+    // 读取失败由 Axios 拦截器统一提示
+  }
+}
+
+const favoriteForm = ref({
+  remark: '',
+})
+
+const openFavorite = room => {
+  favoriteRoom.value = room
+  favoriteForm.value.remark = ''
+  favoriteVisible.value = true
+}
+
+const createFavorite = () => {
+  favoriteLoading.value = true
+
+  roomApi.favorite.base.post({
+    roomID: favoriteRoom.value.id,
+    remark: favoriteForm.value.remark,
+  }).then(response => {
+    favoriteVisible.value = false
     showSnackbar(response.message)
   }).finally(() => {
-    createLoading.value = false
+    favoriteLoading.value = false
   })
 }
 
@@ -543,9 +654,7 @@ const deleteRoom = () => {
     confirmVisible.value = false
     showSnackbar(response.message)
     getRooms()
-    if (globalStore.room.id === deleteRoomID.value) {
-      globalStore.room.id = 0
-    }
+    globalStore.deleteRoom(deleteRoomID.value)
   }).finally(() => {
     deleteRoomLoading.value = false
   })
@@ -675,7 +784,7 @@ const generateGameInfo = async room => {
 
 onMounted(async () => {
   reqForm.value.pageSize = calculateCardSize()
-  await getRooms()
+  await Promise.all([getRooms(), getBannedModIDs()])
   if (cardRef.value) {
     cardWidth.value = cardRef.value.$el.offsetWidth
   }

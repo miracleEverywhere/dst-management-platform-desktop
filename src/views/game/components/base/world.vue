@@ -166,6 +166,7 @@
               :disabled="(props.formData?.length||0) !== 0"
               :rules="worldFormRules.worldName"
               :label="t('game.base.step2.worldName.name')"
+              :placeholder="t('placeholders.game.worldName')"
             />
           </v-col>
         </v-row>
@@ -1407,6 +1408,73 @@ const handleIsMasterChange = () => {
 
 const canCreateWorld = ref(false)
 
+// 2026年11月19日
+// 关于ISSUE #176，世界规则 - 活动之前是可以同步的，不知道什么时候不同步了
+// 年份事件属于全局设定，从世界必须与主世界保持一致
+const YEAR_EVENT_OVERRIDES = [
+  'year_of_the_beefalo',   // 皮弗娄牛之年（牛年活动）
+  'year_of_the_bunnyman',  // 兔人之年（兔年活动）
+  'year_of_the_carrat',    // 胡萝卜鼠之年
+  'year_of_the_catcoon',   // 浣猫之年
+  'year_of_the_dragonfly', // 龙蝇之年（龙年活动）
+  'year_of_the_gobbler',   // 火鸡之年
+  'year_of_the_knight',    // 骑士之年
+  'year_of_the_pig',       // 猪人之年（猪年活动）
+  'year_of_the_snake',     // 洞穴蠕虫之年
+  'year_of_the_varg',      // 座狼之年
+  'winters_feast',         // 冬季盛宴
+  'hallowed_nights',       // 万圣夜
+  'crow_carnival',         // 盛夏鸦年华 / 鸦年华
+]
+
+// 把主世界的年份事件配置写入所有从世界的 levelData
+// 没有主世界或只有一个世界时无需处理；某个世界缺少这些字段时保持原样
+const syncYearEventOverrides = () => {
+  if (worldForm.value.length <= 1) {
+    return
+  }
+
+  const masterWorld = worldForm.value.find(world => world.isMaster)
+
+  if (!masterWorld) {
+    return
+  }
+
+  let masterValues = {}
+
+  try {
+    masterValues = readLevelDataOverrides(masterWorld.levelData).values
+  } catch {
+    return
+  }
+
+  for (const world of worldForm.value) {
+    if (world === masterWorld) {
+      continue
+    }
+
+    try {
+      const { entries } = readLevelDataOverrides(world.levelData)
+
+      for (const entry of entries) {
+        if (entry.type !== 'string' || !YEAR_EVENT_OVERRIDES.includes(entry.name)) {
+          continue
+        }
+
+        const masterValue = masterValues[entry.name]
+
+        if (masterValue === undefined || masterValue === entry.value) {
+          continue
+        }
+
+        world.levelData = replaceLevelDataOverride(world.levelData, entry.name, 'string', masterValue)
+      }
+    } catch {
+      // 单个世界解析或替换失败时跳过，不影响其他世界
+    }
+  }
+}
+
 const validate = async () => {
   const returnData = {
     validate: false,
@@ -1424,17 +1492,19 @@ const validate = async () => {
   for (let i of worldForm.value) {
     if (i.levelData === '') {
       showSnackbar(t('game.base.step2.levelData.required'), 'error')
-
+      
       return returnData
     }
     try {
       luaparse.parse(i.levelData)
     } catch (e) {
       showSnackbar(t('game.base.step2.levelData.lua'), 'error')
-
+      
       return returnData
     }
   }
+
+  syncYearEventOverrides()
 
   returnData.validate = true
   returnData.formData = worldForm.value
@@ -1454,12 +1524,12 @@ watch(worldTabName, v => {
 }, { immediate: true })
 
 watch(() => worldForm.value.length, l => {
-    if (props.maxWorlds === 0) {
-      canCreateWorld.value = true
-    } else {
-      canCreateWorld.value = l < props.maxWorlds
-    }
-  }, { immediate: true },
+  if (props.maxWorlds === 0) {
+    canCreateWorld.value = true
+  } else {
+    canCreateWorld.value = l < props.maxWorlds
+  }
+}, { immediate: true },
 )
 </script>
 

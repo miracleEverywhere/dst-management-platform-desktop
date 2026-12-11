@@ -1,19 +1,17 @@
 <template>
   <v-btn
-    v-tooltip="t('global.'+globalStore.theme)"
-    :icon="props.themes[currentThemeIndex].icon"
+    v-tooltip="t('global.' + mode)"
+    :icon="currentTheme.icon"
     color="default"
     variant="text"
-    @click="changeTheme"
+    @click="cycleTheme"
   />
 </template>
 
 <script setup>
-import { useTheme } from 'vuetify'
-import useGlobalStore from "@store/global"
-import { useI18n } from "vue-i18n"
-import ElectronApi from "@/utils/electronApi"
-import { DB_KEY } from "@/config"
+import { useI18n } from 'vue-i18n'
+import { resolveTheme, useThemeMode } from '@/utils/theme'
+import { getDesktop } from '@/platform'
 
 const props = defineProps({
   themes: {
@@ -22,56 +20,64 @@ const props = defineProps({
   },
 })
 
-const globalStore = useGlobalStore()
 const { t } = useI18n()
 
-const {
-  name: themeName,
-  global: globalTheme,
-} = useTheme()
+const { mode, resolvedTheme, setMode, applyResolvedTheme } = useThemeMode()
 
-const theme = useTheme()
+const desktop = getDesktop()
 
-const {
-  state: currentThemeName,
-  next: getNextThemeName,
-  index: currentThemeIndex,
-} = useCycleList(props.themes.map(t => t.name), { initialValue: globalStore.theme })
+// 桌面端：把解析后的明暗主题同步给原生窗口
+// ℹ️ Rust 侧 set_theme 只识别 'dark'，其余值按 'light' 处理，因此直接传 resolvedTheme
+const syncWindowTheme = () => {
+  desktop.window.themeChange(resolvedTheme.value)
+}
 
-onMounted(() => {
-  if (globalStore.theme === "") {
-    globalStore.theme = theme.global.name.value
-    ElectronApi.store.set(DB_KEY.theme, theme.global.name.value)
-    ElectronApi.window.themeChange(theme.global.name.value)
-  } else {
-    theme.change(globalStore.theme)
-    document.documentElement.className = globalStore.theme
-    ElectronApi.window.themeChange(globalStore.theme)
-  }
+const currentTheme = computed(() => props.themes.find(theme => theme.name === mode.value) ?? props.themes[0])
+
+// 按 themes 的顺序循环：跟随系统 → 明亮 → 黑暗 → 跟随系统，点击进入下一项
+const nextTheme = computed(() => {
+  const index = props.themes.findIndex(theme => theme.name === mode.value)
+
+  return props.themes[(index + 1) % props.themes.length] ?? props.themes[0]
 })
 
-const changeTheme = async event => {
-  // 定义主题切换逻辑
-  const updateTheme = () => {
-    const nextTheme = getNextThemeName()
+// 先写入偏好，再等一次视图更新后同步主题，保证视图过渡捕获到切换后的画面
+const applyNextTheme = async name => {
+  setMode(name)
 
-    theme.change(nextTheme)
-    globalStore.theme = nextTheme
-    ElectronApi.store.set(DB_KEY.theme, nextTheme)
-    document.documentElement.className = nextTheme
-    ElectronApi.window.themeChange(nextTheme)
-  }
+  await nextTick()
 
-  // 启动视图过渡
-  if (!document.startViewTransition) {
-    updateTheme()
-    
+  applyResolvedTheme(resolvedTheme.value)
+  syncWindowTheme()
+}
+
+// 跟随系统时，系统明暗变化也要让原生窗口标题栏跟上
+watch(resolvedTheme, syncWindowTheme)
+
+// 首屏：布局挂载后立刻对齐一次窗口主题，避免标题栏与页面不一致
+onMounted(() => {
+  syncWindowTheme()
+})
+
+const cycleTheme = async () => {
+  const name = nextTheme.value.name
+
+  // 明暗没有实际变化（如从跟随系统切到与系统一致的固定主题）时不需要过渡动画
+  // 浏览器不支持视图过渡时同样直接切换
+  if (resolveTheme(name) === resolvedTheme.value || !document.startViewTransition) {
+    await applyNextTheme(name)
+
     return
   }
 
-  const transition = document.startViewTransition(updateTheme)
+  const transition = document.startViewTransition(() => applyNextTheme(name))
 
-  await transition.ready
+  // 过渡被浏览器跳过（例如连续快速切换）时 ready 会 reject，此时主题已经应用，不用继续播动画
+  try {
+    await transition.ready
+  } catch {
+    return
+  }
 
   // 执行淡入淡出动画
   document.documentElement.animate(
@@ -80,8 +86,8 @@ const changeTheme = async event => {
     },
     {
       duration: 300,
-      easing: "ease-in-out",
-      pseudoElement: "::view-transition-new(root)",
+      easing: 'ease-in-out',
+      pseudoElement: '::view-transition-new(root)',
     },
   )
 
@@ -92,15 +98,11 @@ const changeTheme = async event => {
     },
     {
       duration: 300,
-      easing: "ease-in-out",
-      pseudoElement: "::view-transition-old(root)",
+      easing: 'ease-in-out',
+      pseudoElement: '::view-transition-old(root)',
     },
   )
 }
-
-watch(() => theme.global.name.value, val => {
-  currentThemeName.value = val
-})
 </script>
 
 <style>

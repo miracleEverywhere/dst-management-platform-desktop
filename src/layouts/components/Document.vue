@@ -11,12 +11,14 @@
 
 <script setup>
 import { useI18n } from "vue-i18n"
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
+
+const desktop = getDesktop()
 
 const { t } = useI18n()
 
 const openDocument = () => {
-  ElectronApi.browser.open("https://miraclesses.top/")
+  desktop.browser.open("https://miraclesses.top/")
 }
 </script>
 

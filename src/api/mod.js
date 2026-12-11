@@ -19,6 +19,12 @@ export default {
       return await http.get(this.url, data)
     },
   },
+  info: {
+    url: `/mod/info`,
+    post: async function(data){
+      return await http.post(this.url, data)
+    },
+  },
   downloaded: {
     url: `/mod/downloaded`,
     get: async function(data){
@@ -84,6 +90,15 @@ export default {
       post: async function(data){
         return await http.post(this.url, data)
       },
+    },
+  },
+  banned: {
+    url: `/mod/banned`,
+    get: async function(data){
+      return await http.get(this.url, data)
+    },
+    put: async function(data){
+      return await http.put(this.url, data)
     },
   },
 }

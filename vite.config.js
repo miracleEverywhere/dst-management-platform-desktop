@@ -7,7 +7,6 @@ import Components from 'unplugin-vue-components/vite'
 import { defineConfig } from 'vite'
 import vuetify from 'vite-plugin-vuetify'
 import svgLoader from 'vite-svg-loader'
-import electron from 'vite-plugin-electron'
 
 // import { compression } from 'vite-plugin-compression2'
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
@@ -16,7 +15,7 @@ import { ViteImageOptimizer } from 'vite-plugin-image-optimizer'
 // 替代 vite-plugin-vuetify 的 styles.configFile 方案，避开其虚拟模块 tempFiles Map 的竞争条件
 function vuetifyConfigStyles(configFilePath) {
   let configFileAbsolute
-  
+
   return {
     name: 'vuetify:config-styles',
     enforce: 'pre',
@@ -27,7 +26,7 @@ function vuetifyConfigStyles(configFilePath) {
       if (!id.includes('node_modules/vuetify/')) return null
       if (!id.endsWith('.sass') && !id.endsWith('.scss')) return null
       const suffix = id.endsWith('.scss') ? ';\n' : '\n'
-      
+
       const fileUrl = pathToFileURL(configFileAbsolute).href
 
       return `@use '${fileUrl}' as *${suffix}${code}`
@@ -40,7 +39,13 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5174,
     strictPort: true,
+
+    // 避免 src-tauri 的 Rust 编译产物触发前端热更新
+    watch: {
+      ignored: ['**/src-tauri/**'],
+    },
   },
+  envPrefix: ['VITE_', 'TAURI_ENV_'],
   plugins: [
     vue(),
 
@@ -78,10 +83,6 @@ export default defineConfig({
       },
     }),
     svgLoader(),
-    electron({
-      // 主进程入口文件
-      entry: 'electron/main.js',
-    }),
   ],
   define: { 'process.env': {} },
   resolve: {

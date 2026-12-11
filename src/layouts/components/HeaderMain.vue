@@ -50,68 +50,20 @@
         {{ t('global.gameVersion') + gameVersion.local }}
       </v-chip>
     </div>
-    <div>
-      <template v-if="dmpVersionGap&&!globalStore.dmpVersion.noTip">
-        <v-tooltip>
-          <template #activator="{ props }">
-            <v-badge
-              v-bind="props"
-              location="top right"
-              color="error"
-              offset-x="24"
-              class="cursor-pointer"
-            >
-              <template #badge>
-                <div class="fcc">
-                  <span @click="noTip">
-                    New
-                  </span>
-                </div>
-              </template>
-              <v-chip
-                color="info"
-                class="mr-4"
-                prepend-icon="ri-medal-2-line"
-              >
-                {{ t('global.dmpVersion') + Version }}
-              </v-chip>
-            </v-badge>
-          </template>
-          <div>
-            {{ latestVersion }}
-          </div>
-          <div
-            v-for="(line, i) in releaseInfo"
-            :key="i"
-          >
-            {{ line }}
-          </div>
-        </v-tooltip>
-      </template>
-      <template v-else>
-        <v-chip
-          color="info"
-          class="mr-4"
-          prepend-icon="ri-medal-2-line"
-        >
-          {{ t('global.dmpVersion') + Version }}
-        </v-chip>
-      </template>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { Version } from "@/config/index"
 import { useI18n } from "vue-i18n"
 import { useDisplay } from "vuetify"
 import useGlobalStore from "@store/global"
 import platformApi from "@/api/platform.js"
 import roomApi from "@/api/room.js"
 import ChipSelect from "./ChipSelect.vue"
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
 import { DB_KEY } from "@/config"
 
+const desktop = getDesktop()
 
 const { t } = useI18n()
 const { mobile } = useDisplay()
@@ -159,47 +111,13 @@ const getColor = () => {
   return 'success'
 }
 
-const dmpVersionGap = computed(() => {
-  return !!globalStore.latestRelease.latestVersion
-    && globalStore.latestRelease.latestVersion !== Version
-})
-
-// 最新版本信息的缓存有效时长：1 小时
-const latestVersionCacheTime = 60 * 60 * 1000
-
-const latestVersion = computed(() => globalStore.latestRelease.latestVersion)
-const releaseInfo = computed(() => globalStore.latestRelease.releaseInfo)
-
-const getLatestVersion = async () => {
-  // 缓存未过期时直接使用缓存，不再请求 GitHub，避免触发限流
-  const { updateTime } = globalStore.latestRelease
-  if (updateTime !== 0 && Date.now() - updateTime < latestVersionCacheTime) {
-    return
-  }
-
-  const success = await globalStore.fetchLatestRelease()
-
-  if (!success) {
-    return
-  }
-
-  if (globalStore.latestRelease.latestVersion !== globalStore.dmpVersion.closeVersion) {
-    globalStore.dmpVersion.noTip = false
-  }
-}
-
-const noTip = () => {
-  globalStore.dmpVersion.noTip = true
-  globalStore.dmpVersion.closeVersion = latestVersion.value
-}
-
 const handleRoomChange = async () => {
   globalStore.room.gameName = globalStore.roomBasic.find(item => item.roomID === globalStore.room.id)?.roomName
   await refresh()
 }
 
 const setRoomStore = () => {
-  const dmps =ElectronApi.store.get(DB_KEY.dmps) || []
+  const dmps = desktop.store.get(DB_KEY.dmps) || []
 
   for (let dmp of dmps) {
     if (dmp.id === globalStore.entry.id) {
@@ -218,7 +136,5 @@ onMounted(async () => {
 
   await getGameVersion()
   getRoomPermittedBasic()
-  await getLatestVersion()
 })
 </script>
-

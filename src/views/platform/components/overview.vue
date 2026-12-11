@@ -278,7 +278,6 @@ import { CountTo } from "vue3-count-to"
 import { useI18n } from "vue-i18n"
 import useGlobalStore from "@store/global"
 
-
 const globalStore = useGlobalStore()
 
 const { t } = useI18n()

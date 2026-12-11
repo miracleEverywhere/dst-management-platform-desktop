@@ -9,10 +9,12 @@
 </template>
 
 <script setup>
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
 import useUserStore from '@store/user'
 import { useI18n } from "vue-i18n"
 import useGlobalStore from "@store/global"
+
+const desktop = getDesktop()
 
 
 const { t } = useI18n()
@@ -27,6 +29,6 @@ const handleOut = () => {
     inEntry: true,
   }
   userStore.clearStore()
-  ElectronApi.window.entry()
+  desktop.window.entry()
 }
 </script>

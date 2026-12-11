@@ -111,7 +111,7 @@ export const sleep = function (ms) {
 
 export const validateIpv4 = ip => {
   const ipv4Pattern =
-      /^(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})$/
+        /^(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})\.(?:25[0-5]|2[0-4]\d|[01]?\d{1,2})$/
 
   return ipv4Pattern.test(ip)
 }
@@ -173,6 +173,13 @@ export const timestamp2time = timestamp => {
   return (
     year + "-" + month + "-" + day + " " + hours + ":" + minutes + ":" + seconds
   )
+}
+
+// 云服务时间戳是 Unix 秒，本地收藏时间戳是毫秒
+export const unix2time = seconds => {
+  if (!seconds) return '-'
+
+  return timestamp2time(seconds * 1000)
 }
 
 export const isoTime2time = dateStr => {
@@ -295,6 +302,26 @@ export const parseModLua = modLua => {
   }
 }
 
+// 从 modoverrides.lua 中提取数字模组ID（workshop-123456 → 123456），去重并过滤非法值
+export const parseModIDs = modData => {
+  const ids = parseModLua(modData || '')
+    .map(mod => Number(String(mod).replace(/^workshop-/, '')))
+    .filter(id => Number.isInteger(id) && id > 0)
+
+  return [...new Set(ids)]
+}
+
+// 找出 modData 中命中全局屏蔽名单（/mod/banned）的模组ID
+export const findBannedModIDs = (modData, bannedIDs) => {
+  if (!Array.isArray(bannedIDs) || bannedIDs.length === 0) {
+    return []
+  }
+
+  const banned = new Set(bannedIDs)
+
+  return parseModIDs(modData).filter(id => banned.has(id))
+}
+
 export const getDstToken = () => {
   let decoded = "VjFSQ2ExVXlWbkpsUm1oaFVqRmFWVlJXV21GaVZsWnlZVWRHV0dKV1JqUldNakI0V1ZaS1YyTkhlRlpOVjFKeVZrUkJOVkpzY0VkYVJtaFVVakpSZVZac1dsTlNNazE0VW14a1VtSlZXbWhVVlZKelUyeHJlRlZyT1ZaaVJscEpWMnRTUzFac1NYbFVXSEJhWld0YWRsa3haRWRYVms1VlZHeGtWMDFZUWtoV01qRjNZbTFXV0Zac1dtcFNSVXB2V2xkd1FrOVJQVDA9"
   const times = 5
@@ -363,6 +390,19 @@ export const getDstRoleName = (name, lang) => {
   return translations[name] ?? name
 }
 
+/**
+ * 将 "R,G,B,A" 格式的字符串转为十六进制颜色
+ * @param {string} argbStr - 形如 "139,102,139,255" 的字符串
+ * @param {object} [options]
+ * @param {boolean} [options.withHash=true] 是否带 # 前缀
+ * @param {boolean} [options.keepAlpha=true] 是否保留 Alpha 通道
+ * @param {boolean} [options.upperCase=true] 是否大写
+ * @returns {string} 十六进制颜色，例如 "#8B668BFF"
+ */
+/**
+ * 解析 JWT 的 header 与 payload（桌面端 entry 页面校验 token 时使用）。
+ * Web 端已不再需要该函数，桌面端保留。
+ */
 export function parseJwt(token) {
   try {
     // 分割 JWT 的三个部分
@@ -377,20 +417,11 @@ export function parseJwt(token) {
       payload,
       signature,
     }
-  } catch (e) {
+  } catch {
     return null
   }
 }
 
-/**
- * 将 "R,G,B,A" 格式的字符串转为十六进制颜色
- * @param {string} argbStr - 形如 "139,102,139,255" 的字符串
- * @param {object} [options]
- * @param {boolean} [options.withHash=true] 是否带 # 前缀
- * @param {boolean} [options.keepAlpha=true] 是否保留 Alpha 通道
- * @param {boolean} [options.upperCase=true] 是否大写
- * @returns {string} 十六进制颜色，例如 "#8B668BFF"
- */
 export const argbToHex = (argbStr, options = {}) => {
   const {
     withHash = true,

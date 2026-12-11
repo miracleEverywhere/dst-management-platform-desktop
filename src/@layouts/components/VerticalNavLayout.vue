@@ -110,7 +110,7 @@ export default defineComponent({
             @include mixins.boxed-content;
           }
 
-            // else
+          // else
           @else {
             .navbar-content-container {
               @include mixins.boxed-content;

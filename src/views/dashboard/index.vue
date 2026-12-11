@@ -90,6 +90,7 @@
                             :rules="customConnectionCodeFormRules.ip"
                             :label="t('dashboard.card1.item.custom.ip.title')"
                             class="mb-8"
+                            :placeholder="t('placeholders.dashboard.customIp')"
                           />
                           <v-number-input
                             v-model="customConnectionCodeForm.port"
@@ -222,15 +223,26 @@
                   >
                     {{ t('dashboard.card1.item.mods') }}
                   </v-chip>
-                  <v-chip v-if="(baseInfo.room.modInOne?parseModLua(baseInfo.room.modData).length:parseModLua(baseInfo.worlds[0].modData).length)===0">
-                    {{ baseInfo.room.modInOne?parseModLua(baseInfo.room.modData).length:parseModLua(baseInfo.worlds[0].modData).length }}
+                  <v-chip v-if="modCount===0">
+                    {{ modCount }}
                   </v-chip>
-                  <v-chip
+                  <v-badge
                     v-else
-                    @click="modDialog=true;getEnabledMods()"
+                    :model-value="bannedModHits.length>0"
+                    color="error"
+                    dot
                   >
-                    {{ baseInfo.room.modInOne?parseModLua(baseInfo.room.modData).length:parseModLua(baseInfo.worlds[0].modData).length }}
-                  </v-chip>
+                    <v-chip @click="modDialog=true;getEnabledMods()">
+                      {{ modCount }}
+                      <v-tooltip
+                        v-if="bannedModHits.length>0"
+                        activator="parent"
+                        location="top"
+                      >
+                        {{ t('dashboard.card1.item.modsBannedTip', { count: bannedModHits.length, ids: bannedModHits.join(', ') }) }}
+                      </v-tooltip>
+                    </v-chip>
+                  </v-badge>
                   <v-dialog
                     v-model="modDialog"
                     :width="mobile?'90%':'60%'"
@@ -540,11 +552,26 @@
           md="6"
         >
           <v-card min-height="295">
-            <v-card-title>
+            <v-card-title class="card-header">
               {{ t('dashboard.card3.title') }}
+              <div>
+                <v-btn
+                  v-tooltip="t('diagnosis.start.tip')"
+                  variant="text"
+                  color="primary"
+                  prepend-icon="ri-stethoscope-line"
+                  to="/tools/ai-diagnosis"
+                >
+                  {{ t('diagnosis.title') }}
+                </v-btn>
+              </div>
             </v-card-title>
             <v-card-text class="mx-4">
-              <v-row class="mt-4">
+              <v-row
+                ref="roomControlsRow1Ref"
+                class="mt-4 room-controls"
+                :class="{ 'room-controls--two-cols': !roomControlsFit4 }"
+              >
                 <v-btn
                   v-tooltip="t('dashboard.card3.startup.tip')"
                   class="mr-4 mb-4"
@@ -624,6 +651,18 @@
                       {{ t('dashboard.card3.update.title') }}
                     </v-card-title>
                     <v-card-text>
+                      <v-alert
+                        variant="tonal"
+                        color="primary"
+                        class="mb-4"
+                      >
+                        <span>
+                          {{ t('dashboard.card3.update.restartTip') }}
+                        </span>
+                        <span v-if="userStore.userInfo.role==='admin'">
+                          {{ t('dashboard.card3.update.restartTipAdmin') }}
+                        </span>
+                      </v-alert>
                       <v-radio-group
                         v-model="updateType"
                         inline
@@ -674,7 +713,11 @@
                   </v-card>
                 </v-dialog>
               </v-row>
-              <v-row class="mb-4">
+              <v-row
+                ref="roomControlsRow2Ref"
+                class="mb-4 room-controls"
+                :class="{ 'room-controls--two-cols': !roomControlsFit4 }"
+              >
                 <v-btn
                   v-tooltip="t('dashboard.card3.reset.tip')"
                   class="mr-4 mb-4"
@@ -824,6 +867,7 @@
                           <v-text-field
                             v-model="quickCmdUid"
                             :label="t('dashboard.card3.quickCmd.playerUid')"
+                            :placeholder="t('placeholders.dashboard.quickUid')"
                           />
                         </v-col>
                       </v-row>
@@ -1052,6 +1096,7 @@
                     class="w-100"
                     :label="t('dashboard.card4.announce')"
                     clearable
+                    :placeholder="t('placeholders.dashboard.announce')"
                     @click:append-inner="handleGameExec({type:'announce',extra:announceMsg})"
                     @keyup.enter="handleGameExec({type:'announce',extra:announceMsg})"
                   />
@@ -1065,6 +1110,7 @@
                     class="w-100"
                     :label="t('dashboard.card4.systemMsg')"
                     clearable
+                    :placeholder="t('placeholders.dashboard.systemMsg')"
                     @click:append-inner="handleGameExec({type:'systemMsg',extra:systemMsg})"
                     @keyup.enter="handleGameExec({type:'systemMsg',extra:systemMsg})"
                   />
@@ -1094,6 +1140,7 @@
                     :label="t('dashboard.card4.cmd')"
                     clearable
                     :disabled="consoleForm.selectedWorldID===undefined"
+                    :placeholder="t('placeholders.dashboard.consoleCmd')"
                     @click:append-inner="handleGameExec({type:'console',extra:consoleForm.cmd,worldID:consoleForm.selectedWorldID})"
                     @keyup.enter="handleGameExec({type:'console',extra:consoleForm.cmd,worldID:consoleForm.selectedWorldID})"
                   />
@@ -1197,9 +1244,10 @@
 </template>
 
 <script setup>
-import { debounce, formatBytes, getEditorLang, parseModLua, truncateString } from "@/utils/tools.js"
+import { debounce, findBannedModIDs, formatBytes, getEditorLang, parseModLua, truncateString } from "@/utils/tools.js"
 import dashboardApi from "@/api/dashboard.js"
 import useGlobalStore from "@store/global.js"
+import { resolveTheme } from "@/utils/theme.js"
 import colors from 'vuetify/lib/util/colors'
 import { useDisplay } from "vuetify/framework"
 import { useI18n } from "vue-i18n"
@@ -1208,7 +1256,6 @@ import useUserStore from "@store/user.js"
 import modApi from "@/api/mod.js"
 import { MdPreview } from 'md-editor-v3'
 import 'md-editor-v3/lib/preview.css'
-
 
 const windowHeight = ref(window.innerHeight)
 const otherHeight = 150
@@ -1235,6 +1282,34 @@ const getBaseInfo = async () => {
   const response = await dashboardApi.info.base.get(reqForm)
 
   baseInfo.value = response.data
+}
+
+// modInOne 为 true 时取房间的 modData，否则取第一个世界的 modData
+const modData = computed(() => {
+  if (!baseInfo.value?.room) {
+    return ''
+  }
+
+  return baseInfo.value.room.modInOne
+    ? baseInfo.value.room.modData
+    : baseInfo.value.worlds?.[0]?.modData
+})
+
+const modCount = computed(() => parseModLua(modData.value || '').length)
+
+const bannedModIDs = ref([])
+
+const bannedModHits = computed(() => findBannedModIDs(modData.value, bannedModIDs.value))
+
+// 屏蔽名单对所有用户可读，用于在模组个数上提示已启用的屏蔽模组
+const getBannedModIDs = async () => {
+  try {
+    const response = await modApi.banned.get()
+
+    bannedModIDs.value = Array.isArray(response.data) ? response.data : []
+  } catch {
+    // 读取失败由 Axios 拦截器统一提示
+  }
 }
 
 const sysInfo = ref()
@@ -1492,7 +1567,7 @@ const checkLobby = (isOpen=false) => {
 }
 
 const quickCmdDialog = ref(false)
-const editorTheme = computed(() => globalStore.theme)
+const editorTheme = computed(() => resolveTheme(globalStore.theme))
 const quickCmdType = ref('player')
 const quickCmdPlayerId = ref() // 玩家命令ID
 const quickCmdUid = ref('')
@@ -1704,15 +1779,73 @@ const calculateContainerSize = () => {
   return Math.max(2, Math.floor(windowHeight.value - otherHeight))
 }
 
+// 房间控制按钮布局：实时测量卡片宽度与按钮宽度，
+// 一行能放下 4 个就按 2 行 4 列排，放不下才退化成 4 行 2 列
+const roomControlsRow1Ref = ref()
+const roomControlsRow2Ref = ref()
+const roomControlsFit4 = ref(true)
+let roomControlsObserver = null
+
+const getRoomControlRows = () => [
+  roomControlsRow1Ref.value?.$el,
+  roomControlsRow2Ref.value?.$el,
+].filter(Boolean)
+
+const measureRoomControls = () => {
+  const rows = getRoomControlRows()
+  if (!rows.length) {
+    return
+  }
+
+  // v-row 带 -12px 负边距，其 border-box 宽度就是按钮可用的横向空间
+  const availableWidth = rows[0].getBoundingClientRect().width
+  if (!availableWidth) {
+    return
+  }
+
+  // 两组按钮取最宽的那组决定统一布局，避免两组各自换行导致列不对齐
+  let neededWidth = 0
+
+  rows.forEach(row => {
+    let rowWidth = 0
+    row.querySelectorAll(':scope > .v-btn').forEach(btn => {
+      const marginRight = parseFloat(getComputedStyle(btn).marginRight) || 0
+
+      rowWidth += btn.getBoundingClientRect().width + marginRight
+    })
+    neededWidth = Math.max(neededWidth, rowWidth)
+  })
+
+  roomControlsFit4.value = neededWidth <= availableWidth + 0.5
+}
+
+const observeRoomControls = () => {
+  roomControlsObserver?.disconnect()
+  roomControlsObserver = new ResizeObserver(measureRoomControls)
+
+  getRoomControlRows().forEach(row => {
+    roomControlsObserver.observe(row)
+
+    // 语言切换等会改变按钮文字宽度，按钮本身也要观察
+    row.querySelectorAll(':scope > .v-btn').forEach(btn => roomControlsObserver.observe(btn))
+  })
+
+  measureRoomControls()
+}
+
 const dataGot = ref(false)
 
 onMounted(async () => {
-  await Promise.all([getBaseInfo(), getSysInfo()])
+  await Promise.all([getBaseInfo(), getSysInfo(), getBannedModIDs()])
   dataGot.value = true
   getConnectionCode()
   consoleForm.value.worlds = baseInfo.value?.worlds || []
   quickCmdGameWorldId.value = consoleForm.value.worlds[0]
   handleResize()
+
+  // 首次测量放在渲染完成后、绘制前，避免先闪一下 4 列布局
+  await nextTick()
+  observeRoomControls()
 
   // 添加事件监听
   window.addEventListener('resize', handleResize)
@@ -1723,8 +1856,24 @@ onMounted(async () => {
 onUnmounted(() => {
   cancelBaseRequests()
   cancelSysRequests()
+  roomControlsObserver?.disconnect()
+  roomControlsObserver = null
   window.removeEventListener('beforeunload', cancelBaseRequests)
   window.removeEventListener('beforeunload', cancelSysRequests)
   window.removeEventListener('resize', handleResize)
 })
 </script>
+
+<style scoped>
+/* 按钮保持自然宽度，避免被 flex 压缩后测量失真 */
+.room-controls > .v-btn {
+  flex: 0 0 auto;
+}
+
+/* 一行放不下 4 个按钮时：4 行 2 列，按钮在各自列内左对齐 */
+.room-controls.room-controls--two-cols {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  justify-items: start;
+}
+</style>

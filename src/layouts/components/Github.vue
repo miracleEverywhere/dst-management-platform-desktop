@@ -11,12 +11,14 @@
 
 <script setup>
 import { useI18n } from "vue-i18n"
-import ElectronApi from "@/utils/electronApi"
+import { getDesktop } from '@/platform'
+
+const desktop = getDesktop()
 
 const { t } = useI18n()
 
 const openGithub = () => {
-  ElectronApi.browser.open("https://github.com/miracleEverywhere/dst-management-platform-desktop")
+  desktop.browser.open("https://github.com/miracleEverywhere/dst-management-platform-desktop")
 }
 </script>
 

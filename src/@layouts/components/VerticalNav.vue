@@ -30,21 +30,23 @@
       name="nav-items"
       :update-is-vertical-nav-scrolled="updateIsVerticalNavScrolled"
     >
-      <perfect-scrollbar
-        tag="ul"
+      <!--
+        ℹ️ 滚动由原生 overflow 负责（滚轮 / 触控板 / 键盘 / 屏幕阅读器都正常）。
+        滚动条外观交给全局的覆盖式滚动条（src/plugins/overlayScrollbar），
+        原生滚动条在全站范围内已被隐藏 —— 内容没溢出时不会有任何滚动条出现。
+      -->
+      <ul
         class="nav-items"
-        :options="{ wheelPropagation: false }"
-        @ps-scroll-y="handleNavScroll"
+        @scroll.passive="handleNavScroll"
       >
         <slot />
-      </perfect-scrollbar>
+      </ul>
     </slot>
     <slot name="after-nav-items" />
   </Component>
 </template>
 
 <script setup>
-import { PerfectScrollbar } from 'vue3-perfect-scrollbar'
 import { useDisplay } from 'vuetify'
 
 // import logo from '@images/logo.svg?raw'
@@ -149,12 +151,11 @@ const handleNavScroll = evt => {
 
   .nav-items {
     block-size: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
 
-    // ℹ️ We no loner needs this overflow styles as perfect scrollbar applies it
-    // overflow-x: hidden;
-
-    // // ℹ️ We used `overflow-y` instead of `overflow` to mitigate overflow x. Revert back if any issue found.
-    // overflow-y: auto;
+    // 内容滚动到底部时不要把滚轮事件继续传给页面
+    overscroll-behavior: contain;
   }
 
   .nav-item-title {

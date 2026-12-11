@@ -1,0 +1,28 @@
+[package]
+name = "dmp-desktop"
+version = "3.2.3"
+description = "饥荒管理平台桌面客户端"
+authors = ["Miracle"]
+edition = "2021"
+license = "MIT"
+homepage = "https://github.com/miracleEverywhere/dst-management-platform-desktop"
+rust-version = "1.77.2"
+
+[lib]
+name = "dmp_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-http = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
