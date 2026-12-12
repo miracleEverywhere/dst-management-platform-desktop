@@ -4,6 +4,7 @@ import { getToken } from "@/utils/tools"
 import useUserStore from "@store/user"
 import { ApiVersion } from "@/config"
 import useGlobalStore from "@store/global.js"
+import { persistRefreshedToken } from "@/utils/session"
 import { getDesktop } from '@/platform'
 
 
@@ -26,15 +27,21 @@ instance.interceptors.request.use(
   config => {
     const globalStore = useGlobalStore()
 
-    if (!globalStore.entry.ip || globalStore.entry.ip.trim() === '') {
+    // 请求可以用 config.server 指定目标服务器（如 entry 页的多张卡片各自轮询自己的机器），
+    // 未指定时沿用全局连接信息。桌面端永远连「用户填写的地址」，没有静态 baseURL。
+    const server = config.server || globalStore.entry
+    const ip = typeof server.ip === 'string' ? server.ip.trim() : server.ip
+
+    if (!ip) {
       // 直接返回一个被拒绝的 Promise，阻止请求发送
       return Promise.reject(new Error('IP address is empty'))
     }
 
-    config.baseURL = `${globalStore.entry.protocol || 'http'}://${globalStore.entry.ip}:${globalStore.entry.port}/${ApiVersion}`
+    config.baseURL = `${server.protocol || 'http'}://${ip}:${server.port}/${ApiVersion}`
 
-    // 桌面端连接信息里的 token 是登录该服务器拿到的，优先级高于本地用户仓库
-    const token = globalStore.entry.token || getToken()
+    // 指定了服务器时只能用它自己的 token：不能用本地用户态（dmp-user）里的 token 兜底，
+    // 否则会拿 A 机器的 JWT 去请求 B 机器，后端返回「token认证失败」。
+    const token = config.server ? server.token : (globalStore.entry.token || getToken())
 
     // 如果 token 存在，将其添加到请求头中
     if (token) {
@@ -102,10 +109,18 @@ instance.interceptors.response.use(
 
       // 后端如果传回token，则使用新token
       const newToken = response.headers['x-dmp-new-token'] || ''
-      if (newToken && newToken !== getToken()) {
+      if (newToken) {
         const userStore = useUserStore()
 
-        userStore.token = newToken
+        if (newToken !== userStore.token) userStore.token = newToken
+
+        // entry 页的卡片请求（config.server）不经过全局连接信息，不能被它们刷新
+        if (!response.config.server) {
+          const globalStore = useGlobalStore()
+
+          if (globalStore.entry.token) globalStore.entry.token = newToken
+          persistRefreshedToken(newToken)
+        }
       }
 
       return response.data

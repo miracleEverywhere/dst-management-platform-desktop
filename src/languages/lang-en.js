@@ -12,6 +12,7 @@ export default {
     light: "Light",
     dark: "Dark",
     system: "System",
+    newVersion: "new version available",
     profile: "Profile",
     logout: "Logout",
     refresh: 'Refresh Page',
@@ -2562,5 +2563,15 @@ export default {
       lobbySearch: 'Search by room name',
       token: 'The generated token appears here',
     },
+  },
+
+  // Tray context menu (desktop only: the web build has no system tray)
+  tray: {
+    open: 'Open',
+    reload: 'Reload',
+    about: 'About',
+    quit: 'Quit',
+    subtitle: 'Remote DST server manager',
+    aboutMessage: 'DMP\nVersion v{version}\n\nDesktop client for managing Don\'t Starve Together dedicated servers',
   },
 }

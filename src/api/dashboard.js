@@ -18,8 +18,9 @@ export default {
     },
     sys: {
       url: `/dashboard/info/sys`,
-      get: async function (data) {
-        return await http.get(this.url, data)
+      get: async function (data, config) {
+        // config 用于 entry 页按卡片指定目标服务器（config.server），避免轮询时改写全局连接信息
+        return await http.get(this.url, data, config)
       },
     },
   },

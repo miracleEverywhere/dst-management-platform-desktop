@@ -34,14 +34,16 @@ There is no test runner configured in this project.
 - **i18n**: vue-i18n (zh/en)
 - **Build**: Vite 8, pnpm
 
-## Tauri: Two-Window Architecture
+## Tauri: Window & Tray Architecture
 
-The Rust shell (`src-tauri/src/lib.rs`) creates two `WebviewWindow`s, only one visible at a time:
+The Rust shell (`src-tauri/src/lib.rs`) creates three `WebviewWindow`s. Only one of `entry` / `dashboard`
+is visible at a time; `tray-menu` is a transient popup:
 
 | Window | Label | Purpose | Default Route | Size |
 |--------|-------|---------|--------------|------|
 | entry | `entry` | Login / server connection setup | `/#/entry` | 1090×800 |
 | dashboard | `dashboard` | Main management interface | `/#/rooms` | 1600×1080 |
+| tray menu | `tray-menu` | Custom-drawn tray context menu (transparent, frameless, always-on-top) | `/#/tray-menu` | 248×260 (216×228 card + 16px shadow margin) |
 
 The renderer talks to the shell through `src/platform` (`getDesktop()`), never through raw IPC:
 
@@ -51,23 +53,44 @@ The renderer talks to the shell through `src/platform` (`getDesktop()`), never t
 | `desktop.window.entry()` | `show_window` (`reload` + `route`) |
 | `desktop.window.reload()` | `reload_window` |
 | `desktop.window.themeChange()` | `set_theme` |
+| `desktop.window.titleBarColors()` | `set_title_bar_colors` (Windows 11 caption/border color, follows the page `background` color) |
+| `desktop.window.setTitle()` / `desktop.tray.setTooltip()` | `set_window_title` / `set_tray_tooltip` (composed in `src/App.vue`: `name · vX.Y.Z · new version available`) |
 | `desktop.browser.open()` | `open_external` |
 | `desktop.download.file()` | dialog plugin + `download_file` (streaming, taskbar progress) |
 | `desktop.events.onNavigate()` | `navigate` event emitted by the shell |
+| `desktop.tray.action()` | `tray_menu_action` (`open` / `reload` / `about` / `quit` / `hide`) |
 
-Closing a window is intercepted: the window hides to the system tray instead of quitting. The tray menu
-(重新载入 / 打开 / 关于 / 退出) owns the real quit action. Tauri has no `autoHideMenuBar` equivalent, so on
-Windows no application menu is installed — only the tray menu exists. macOS keeps a standard app menu.
+Closing a window hides it to the system tray; the shell remembers the last focused main window
+(`LAST_WINDOW`), and the tray left-click restores that window rather than always `entry`. There is no
+native tray menu (it cannot be styled): right-click opens the transparent `tray-menu` window, whose Vue
+page lives in `src/views/tray-menu/index.vue`. Keep that window transparent end to end — `index.html`
+adds `html.tray-menu-window` for it and `App.vue` adds `app-bare` to `<v-app>`; the size is duplicated in
+Rust (`TRAY_MENU_WIDTH` / `TRAY_MENU_HEIGHT`) and in the component CSS. Tauri has no `autoHideMenuBar`
+equivalent, so on Windows no application menu is installed. macOS keeps a standard app menu.
 
 Capabilities live in `src-tauri/capabilities/default.json`; the HTTP scope is intentionally wide
-(`http://**`, `https://**`) because server addresses are entered by the user at runtime.
+because server addresses are entered by the user at runtime. Note the patterns:
+`http://*:*/*` / `https://*:*/*` cover **host:port** addresses (all DMP servers are `ip:port`),
+while `http://**` / `https://**` only cover URLs **without** an explicit port. Tauri matches these
+with URLPattern, not glob — dropping the `:port` part silently blocks every real request with
+`url not allowed on the configured scope`.
+
+Two desktop-only rules that are easy to break:
+
+- **Streamed endpoints (SSE) are relative paths** in `src/api/**` because the web build is served by
+  the API itself. In Tauri the page origin is `tauri://localhost`, so `src/utils/sse.js` resolves them
+  against the connected server before calling `desktop.net.fetch`. Never call a stream URL with a bare
+  `fetch`.
+- **Theme**: `desktop.window.themeChange()` takes the *preference* (`light` / `dark` / `system`), never
+  the resolved theme. wry forwards it to WebView2's `prefers-color-scheme`, so forcing a value pins the
+  media query and breaks "follow system" (Rust maps `system` to `window.set_theme(None)`).
 
 ## Route Architecture
 
 Hash-mode routing with two layout groups:
 
 - **`default.vue` layout** (`src/layouts/default.vue`) — wraps pages in `DefaultLayoutWithVerticalNav` (sidebar + header + footer). Used by: rooms, dashboard, game settings (base/mod/player), tools (backup/announce/map/snapshot), logs (game/chat/download/steam/access/runtime/clean), upload, install, platform.
-- **`blank.vue` layout** (`src/layouts/blank.vue`) — minimal wrapper. Used by: entry (login), 404 catch-all.
+- **`blank.vue` layout** (`src/layouts/blank.vue`) — minimal wrapper. Used by: entry (login), tray-menu, 404 catch-all.
 
 All route components are lazy-loaded. The router listens for the `navigate` event emitted by the Rust shell (used to redirect to `/dashboard` when the dashboard window is shown).
 

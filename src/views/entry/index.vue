@@ -14,11 +14,16 @@
   <div>
     <v-row class="ma-4">
       <v-col
-        v-for="dmp in dmps"
+        v-for="(dmp, index) in dmps"
+        :key="dmp.id"
         cols="12"
         sm="6"
       >
-        <dmp :dmp="dmp" />
+        <!-- idx 用于把多台服务器的轮询错峰（见 dmp.vue 的 startRequests） -->
+        <dmp
+          :dmp="dmp"
+          :idx="index"
+        />
       </v-col>
       <v-col
         cols="12"

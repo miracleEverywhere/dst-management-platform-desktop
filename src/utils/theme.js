@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { useTheme } from 'vuetify'
 import { PiniaPrefix } from '@/config'
 import useGlobalStore from '@store/global'
+import { getDesktop } from '@/platform'
+import { themes } from '@/plugins/vuetify/theme'
 
 export const THEME_SYSTEM = 'system'
 export const THEME_LIGHT = 'light'
@@ -64,6 +66,22 @@ export const useThemeMode = () => {
   const mode = computed(() => normalizeThemeMode(globalStore.theme))
   const resolvedTheme = computed(() => resolveTheme(mode.value))
 
+  // 原生标题栏与页面同色：Windows 的标题栏默认是系统色，
+  // 深色页面下会出现一条突兀的浅色横条。这里取**页面背景色**（顶栏是透明的，
+  // 露出来的就是 background，不是 surface）直接刷到标题栏上。
+  // 用静态调色板而不是 theme.current，避免依赖 Vuetify 主题切换的生效时机。
+  const syncNativeTitleBar = resolved => {
+    const desktop = getDesktop()
+
+    if (desktop.kind !== 'tauri') return
+
+    const palette = themes[resolved]?.colors
+
+    if (!palette) return
+
+    desktop.window.titleBarColors(palette.background, palette['on-background'])
+  }
+
   // 同步 Vuetify 主题与文档根节点上的明暗标记
   const applyResolvedTheme = value => {
     if (theme.global.name.value !== value) {
@@ -74,6 +92,11 @@ export const useThemeMode = () => {
 
     root.classList.toggle(THEME_DARK, value === THEME_DARK)
     root.classList.toggle(THEME_LIGHT, value === THEME_LIGHT)
+
+    // 原生滚动条、表单控件与输入法候选框跟随主题（WebView2 下尤其明显）
+    root.style.colorScheme = value
+
+    syncNativeTitleBar(value)
   }
 
   const setMode = value => {

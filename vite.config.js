@@ -98,6 +98,10 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 500,
+
+    // 说明：本项目用的 Vite 8（rolldown 版）实测不会清空 outDir（连 CLI 的 --emptyOutDir 也无效），
+    // 所以真正的清理由 scripts/clean-dist.mjs 在 `pnpm build` 里完成；这里保留配置以备依赖升级后生效。
+    emptyOutDir: true,
   },
   optimizeDeps: {
     exclude: ['vuetify'],

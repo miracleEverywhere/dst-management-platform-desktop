@@ -84,6 +84,12 @@ export default [
       'src/plugins/iconify/*.js',
       'node_modules/',
       'dist/',
+
+      // Rust 构建产物与本地临时目录：不 ignore 的话 `eslint . --fix` 会去"修"编译产物
+      'src-tauri/target/',
+      'src-tauri/gen/',
+      '.audit/',
+      '.tmp/',
       '**/*.d.ts',
       'vendor/',
       '**/*.json',

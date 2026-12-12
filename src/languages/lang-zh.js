@@ -12,6 +12,7 @@ export default {
     light: "明亮",
     dark: "黑暗",
     system: "自动",
+    newVersion: "有新版本",
     profile: "个人中心",
     logout: "退出平台",
     refresh: '刷新页面',
@@ -2564,5 +2565,15 @@ export default {
       lobbySearch: '输入房间名搜索',
       token: '生成的令牌会显示在这里',
     },
+  },
+
+  // 托盘右键菜单（桌面端独有：web 端没有系统托盘）
+  tray: {
+    open: '打开',
+    reload: '重新载入',
+    about: '关于',
+    quit: '退出',
+    subtitle: '远程管理饥荒联机版服务器',
+    aboutMessage: '饥荒管理平台 DMP\n版本 v{version}\n\n远程管理饥荒联机版（DST）游戏服务器的桌面客户端',
   },
 }

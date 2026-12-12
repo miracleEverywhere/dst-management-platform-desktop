@@ -408,7 +408,7 @@ import platformApi from "@/api/platform.js"
 import { useDisplay } from "vuetify/framework"
 import { useI18n } from "vue-i18n"
 import { deepCopy } from "@/utils/tools.js"
-import _ from 'lodash'
+import isEqual from 'lodash/isEqual'
 import { showSnackbar } from "@/utils/snackbar.js"
 import roomApi from "@/api/room.js"
 import { v4 as uuidv4 } from "uuid"
@@ -555,7 +555,7 @@ const handleUpdate = async () => {
 
     delete globalSettingsForm.value.webhook
 
-    if (_.isEqual(globalSettingsFormOld.value, globalSettingsForm.value)) {
+    if (isEqual(globalSettingsFormOld.value, globalSettingsForm.value)) {
       globalSettingsForm.value.webhook = webhook
       showSnackbar(t('platform.settings.noChange'), 'error')
     } else {

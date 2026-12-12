@@ -41,6 +41,14 @@ export const createWebDesktop = () => ({
     themeChange(theme) {
       warnUnsupported(`window.themeChange(${theme})`)
     },
+
+    // 浏览器没有原生标题栏，静默忽略（主题切换时会被频繁调用，别刷告警）
+    titleBarColors() {},
+
+    // 浏览器里就改 document.title
+    setTitle(title) {
+      document.title = title
+    },
   },
 
   download: {
@@ -79,6 +87,23 @@ export const createWebDesktop = () => ({
 
     fetch(url, init) {
       return window.fetch(url, init)
+    },
+  },
+
+  tray: {
+    // 浏览器没有系统托盘，托盘菜单窗口也不会被打开
+    action(name) {
+      warnUnsupported(`tray.action(${name})`)
+    },
+
+    // 浏览器没有托盘图标
+    setTooltip() {},
+  },
+
+  app: {
+    // 浏览器形态拿不到打包版本号，返回空串（窗口标题里就不显示版本）
+    async version() {
+      return ''
     },
   },
 

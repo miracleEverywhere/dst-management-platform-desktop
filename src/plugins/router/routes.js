@@ -115,6 +115,11 @@ export const routes = [
     component: () => import('@/layouts/blank.vue'),
     children: [
       {
+        // 托盘右键菜单（Tauri 的 tray-menu 窗口加载 #/tray-menu）
+        path: 'tray-menu',
+        component: () => import('@/views/tray-menu/index.vue'),
+      },
+      {
         path: 'entry',
         component: () => import('@/views/entry/index.vue'),
       },

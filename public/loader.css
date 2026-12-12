@@ -3,6 +3,8 @@ body {
 }
 
 html {
+  /* 首屏底色跟随主题，避免深色模式下在 #loading-bg 绘制前出现白底 */
+  background: var(--initial-loader-bg, #fff);
   overflow-x: hidden;
   overflow-y: scroll;
 }
@@ -17,6 +19,17 @@ html {
   block-size: 100%;
   gap: 1rem 0;
   inline-size: 100%;
+}
+
+/*
+ * 托盘右键菜单窗口（index.html 里按 #/tray-menu 判定）：
+ * 它是透明窗口 + 圆角卡片，不能铺任何底色，也不能出现滚动条，
+ * 否则圆角外面会露出一个方块或一条滚动条。
+ */
+html.tray-menu-window,
+html.tray-menu-window body {
+  background: transparent;
+  overflow: hidden;
 }
 
 .loading {

@@ -21,6 +21,10 @@ const invoke = (command, payload) => tauriCore()
     console.error(`[platform] 调用 ${command} 失败`, error)
   })
 
+// 需要拿到返回值的调用（例如 app_version）：失败时抛给调用方，由调用方决定怎么兜底
+const invokeAsync = (command, payload) => tauriCore()
+  .then(({ invoke: run }) => run(command, payload))
+
 const loadFetch = () => import('@tauri-apps/plugin-http').then(module => module.fetch)
 
 /**
@@ -46,6 +50,16 @@ export const createTauriDesktop = () => ({
     },
     themeChange(theme) {
       invoke('set_theme', { theme })
+    },
+
+    // 原生标题栏与页面顶栏同色（Windows 11；旧系统上 Rust 侧静默忽略）
+    titleBarColors(caption, text) {
+      invoke('set_title_bar_colors', { caption, text })
+    },
+
+    // 窗口标题由渲染层按「语言 + 版本号 + 是否有新版本」拼好再传进来
+    setTitle(title) {
+      invoke('set_window_title', { title })
     },
   },
 
@@ -112,6 +126,30 @@ export const createTauriDesktop = () => ({
 
     fetch(url, init) {
       return loadFetch().then(fetch => fetch(url, init))
+    },
+  },
+
+  tray: {
+    /**
+     * 托盘右键菜单（自绘窗口 #/tray-menu）里的按钮统一交给 Rust 处理：
+     * 先收起菜单，再执行「打开 / 重新载入 / 关于 / 退出」。
+     * @param {'open' | 'reload' | 'about' | 'quit' | 'hide'} name
+     * @param {{ title?: string, message?: string }} [options] 「关于」的本地化文案
+     */
+    action(name, options = {}) {
+      invoke('tray_menu_action', { action: name, title: options.title, message: options.message })
+    },
+
+    // 托盘 hover 提示：跟随语言与版本号
+    setTooltip(tooltip) {
+      invoke('set_tray_tooltip', { tooltip })
+    },
+  },
+
+  app: {
+    // 当前安装的版本（读打包配置，和安装出来的程序一致）
+    version() {
+      return invokeAsync('app_version')
     },
   },
 

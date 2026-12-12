@@ -26,10 +26,17 @@ const { mode, resolvedTheme, setMode, applyResolvedTheme } = useThemeMode()
 
 const desktop = getDesktop()
 
-// 桌面端：把解析后的明暗主题同步给原生窗口
-// ℹ️ Rust 侧 set_theme 只识别 'dark'，其余值按 'light' 处理，因此直接传 resolvedTheme
+// 桌面端：把**偏好**（而不是解析后的明暗）同步给原生窗口。
+// - light / dark → 原生窗口固定成对应主题
+// - system       → 原生窗口清空主题覆盖，重新跟随系统
+// 这里千万不能传 resolvedTheme：那会把 WebView2 的 prefers-color-scheme 钉死，
+// 于是「跟随系统」永远等于上一次的明暗（表现为选了自动却一直是深色）。
 const syncWindowTheme = () => {
-  desktop.window.themeChange(resolvedTheme.value)
+  desktop.window.themeChange(mode.value)
+
+  // 切原生主题后标题栏可能按系统色重画，这里补一次配色同步
+  // （applyResolvedTheme 内部会把标题栏刷成页面顶栏的颜色）
+  applyResolvedTheme(resolvedTheme.value)
 }
 
 const currentTheme = computed(() => props.themes.find(theme => theme.name === mode.value) ?? props.themes[0])
@@ -51,8 +58,8 @@ const applyNextTheme = async name => {
   syncWindowTheme()
 }
 
-// 跟随系统时，系统明暗变化也要让原生窗口标题栏跟上
-watch(resolvedTheme, syncWindowTheme)
+// 偏好变化时同步原生窗口；跟随系统时的系统变化由原生壳自己处理（不需要再推主题）
+watch(mode, syncWindowTheme)
 
 // 首屏：布局挂载后立刻对齐一次窗口主题，避免标题栏与页面不一致
 onMounted(() => {

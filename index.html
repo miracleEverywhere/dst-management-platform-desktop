@@ -1,11 +1,57 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" href="/favicon.ico" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>饥荒管理平台 DMP</title>
+  <!--
+    首屏 loading 的底色必须和持久化的主题偏好一致，否则深色模式下刷新页面
+    （或首次打开窗口）会先闪一屏明亮的 loading 页。
+    这段脚本必须在样式表之前执行，保证第一帧绘制前 --initial-loader-bg 已经就位。
+  -->
+  <script>
+    (function () {
+      var DARK_BG = '#28243D'
+      var LIGHT_BG = '#FFFFFF'
+      var mode = ''
+      var prefersDark = false
+
+      try {
+        mode = (JSON.parse(localStorage.getItem('dmp-global') || '{}') || {}).theme || ''
+      } catch (error) {
+        mode = ''
+      }
+
+      try {
+        prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+      } catch (error) {
+        prefersDark = false
+      }
+
+      // theme 为空/normalize 不认识的旧值都按「跟随系统」处理，与 src/utils/theme.js 保持一致
+      var isDark = mode === 'dark' || (mode !== 'light' && prefersDark)
+      var root = document.documentElement
+      // 托盘右键菜单是一个透明窗口（无边框 + 圆角卡片），不能铺任何底色，
+      // 否则圆角外面会露出一个方块
+      var isTrayMenuWindow = window.location.hash.indexOf('#/tray-menu') === 0
+
+      if (isTrayMenuWindow) {
+        root.classList.add('tray-menu-window')
+      } else {
+        var loaderBg = localStorage.getItem('materio-initial-loader-bg') || (isDark ? DARK_BG : LIGHT_BG)
+
+        root.style.setProperty('--initial-loader-bg', loaderBg)
+        // 同时设置 color-scheme 与 html 底色：WebView 在样式表加载完成前就会用它们绘制，
+        // 避免深色模式下出现白底闪烁
+        root.style.backgroundColor = loaderBg
+      }
+
+      root.style.setProperty('--initial-loader-color', localStorage.getItem('materio-initial-loader-color') || '#9155FD')
+      root.style.colorScheme = isDark ? 'dark' : 'light'
+    })()
+  </script>
   <link rel="stylesheet" type="text/css" href="/loader.css" />
 </head>
 
@@ -28,15 +74,6 @@
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>
-  <script>
-    (function () {
-      const loaderColor = localStorage.getItem('materio-initial-loader-bg') || '#FFFFFF'
-      const primaryColor = localStorage.getItem('materio-initial-loader-color') || '#9155FD'
-
-      document.documentElement.style.setProperty('--initial-loader-bg', loaderColor)
-      document.documentElement.style.setProperty('--initial-loader-color', primaryColor)
-    })()
-  </script>
 </body>
 
 </html>

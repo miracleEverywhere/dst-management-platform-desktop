@@ -1,6 +1,6 @@
 [package]
 name = "dmp-desktop"
-version = "3.2.3"
+version = "3.2.4"
 description = "饥荒管理平台桌面客户端"
 authors = ["Miracle"]
 edition = "2021"

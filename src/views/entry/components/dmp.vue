@@ -60,7 +60,7 @@
                   color="info"
                   prepend-icon="ri-instance-line"
                 >
-                  {{ t('entry.rooms') }} {{ overviewData.roomCount }}
+                  {{ t('entry.rooms') }} {{ overviewLoaded ? overviewData.roomCount : '—' }}
                 </v-chip>
                 <v-chip
                   label
@@ -68,7 +68,7 @@
                   prepend-icon="ri-gamepad-line"
                   class="ml-2"
                 >
-                  {{ t('entry.worlds') }} {{ overviewData.worldCount }}
+                  {{ t('entry.worlds') }} {{ overviewLoaded ? overviewData.worldCount : '—' }}
                 </v-chip>
               </div>
             </div>
@@ -474,11 +474,11 @@ const handleAdd = async event => {
     return
   }
 
+  // 只标记「仍在连接页」：目标服务器的连接信息在用户点「进入」时才写入。
+  // 这里若提前改写全局 entry，其它卡片正在轮询的请求会打到这台新服务器上，
+  // 而后端的 TokenCheck 会返回「token认证失败」（页面本身是正常的，属于误报）。
   globalStore.entry.inEntry = true
-  globalStore.entry.ip = addForm.value.ip
-  globalStore.entry.port = addForm.value.port
-  globalStore.entry.protocol = addForm.value.protocol
-  userStore.token = addForm.value.ip
+  userStore.token = addForm.value.token
 
   const newConfig = {
     id: generateUUID(),
@@ -508,11 +508,10 @@ const handleUpdate = async event => {
     
     return
   }
+
+  // 同 handleAdd：不要提前改写全局 entry，只同步用户态的 token
   globalStore.entry.inEntry = true
-  globalStore.entry.ip = addForm.value.ip
-  globalStore.entry.port = addForm.value.port
-  globalStore.entry.protocol = addForm.value.protocol
-  useUserStore.token = addForm.value.ip
+  userStore.token = addForm.value.token
 
   const newConfig = {
     id: dmp.value.id,
@@ -633,15 +632,24 @@ const needContinue = ref(true)
 
 const getCpuMemStatusLoading = ref(true)
 
+// 每张卡片都必须按「自己这台服务器」取数：不能改写全局连接信息，否则多台机器同时轮询时
+// 会互相覆盖（数据串台，且可能用 A 机器的 token 请求 B 机器，后端报 token 认证失败）。
+const serverConfig = () => ({
+  server: {
+    ip: dmp.value.ip,
+    port: dmp.value.port,
+    token: dmp.value.token,
+    protocol: dmp.value.protocol || 'http',
+  },
+})
+
 const getCpuMemStatus = () => {
-  globalStore.entry.ip = dmp.value.ip
-  globalStore.entry.port = dmp.value.port
-  globalStore.entry.token = dmp.value.token
-  globalStore.entry.protocol = dmp.value.protocol || 'http'
-  dashboardApi.info.sys.get().then(response => {
+  dashboardApi.info.sys.get(undefined, serverConfig()).then(response => {
     sysInfo.value = response.data
     getCpuMemStatusLoading.value = false
   }).catch(() => {
+    // 连不上就别让卡片一直转圈，也不再继续轮询这台服务器
+    getCpuMemStatusLoading.value = false
     needContinue.value = false
   })
 }
@@ -659,26 +667,28 @@ const overviewData = ref({
   maxNetDown: undefined,
 })
 
+// 首次拿到 overview 之前显示占位符，避免先亮一下「房间 0」
+const overviewLoaded = ref(false)
+
 const getRoomBasic = () => {
-  globalStore.entry.ip = dmp.value.ip
-  globalStore.entry.port = dmp.value.port
-  globalStore.entry.token = dmp.value.token
-  globalStore.entry.protocol = dmp.value.protocol || 'http'
-  platformApi.overview.get().then(response => {
+  platformApi.overview.get(undefined, serverConfig()).then(response => {
     overviewData.value = response.data
+    overviewLoaded.value = true
+  }).catch(() => {
+    // 轮询失败不弹提示（由 CPU/内存那一侧统一判定服务器可用性）
   })
 }
 
 let intervalId = null
 
-const startRequests = () => {
-  intervalId = setInterval(async () => {
-    if (needContinue.value && globalStore.entry.inEntry) {
-      await sleep(50 * props.idx)
-      getCpuMemStatus()
-      getRoomBasic()
-    }
-  }, 5000)
+// 一轮取数：多台服务器同时挂载时按 idx 错峰，避免所有卡片一起打请求
+const pollOnce = async () => {
+  if (!needContinue.value || !globalStore.entry.inEntry) return
+
+  await sleep(50 * props.idx)
+
+  getCpuMemStatus()
+  getRoomBasic()
 }
 
 const cancelRequests = () => {
@@ -691,7 +701,10 @@ const cancelRequests = () => {
 onMounted(() => {
   if (props.dmp.ip===undefined) return
   globalStore.entry.inEntry = true
-  startRequests()
+
+  // 挂载后立刻取一次：原先要等第一个 5s 轮询周期，进页面后卡片会空转好几秒
+  pollOnce()
+  intervalId = setInterval(pollOnce, 5000)
 })
 
 

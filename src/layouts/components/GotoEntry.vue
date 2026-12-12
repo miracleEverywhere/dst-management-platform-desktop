@@ -22,10 +22,13 @@ const userStore = useUserStore()
 const globalStore = useGlobalStore()
 
 const handleOut = () => {
+  // 结构必须与 store 里的 entry 一致（缺 id / protocol 会让后续请求拼不出地址）
   globalStore.entry = {
+    id: '',
     ip: '',
     port: '',
     token: '',
+    protocol: 'http',
     inEntry: true,
   }
   userStore.clearStore()

@@ -12,6 +12,7 @@
 
 import { showSnackbar } from '@/utils/snackbar'
 import { getToken } from '@/utils/tools'
+import { persistRefreshedToken } from '@/utils/session'
 import useUserStore from '@store/user'
 import useGlobalStore from '@store/global.js'
 import { getDesktop } from '@/platform'
@@ -63,6 +64,27 @@ const handleAuthExpired = async message => {
     }
     getDesktop().window.entry()
   }
+}
+
+// 把接口返回的相对地址补成「当前连接的 DMP 服务器」的绝对地址。
+//
+// Web 端页面由 DMP 服务端自己提供（同源），相对地址天然可用；
+// 桌面端的页面源是 tauri://localhost（生产）/ http://localhost:5174（开发），
+// 相对地址会被解析到 WebView 自己的源上，SSE 请求永远连不到后端 —— 这正是
+// 「日志一直显示正在获取中 / 安装页一直正在重试」的根因。
+const resolveServerURL = url => {
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(url)) return url
+
+  const { entry } = useGlobalStore()
+
+  if (!entry.ip) return url
+
+  const hasPort = entry.port !== '' && entry.port !== undefined && entry.port !== null
+  const port = hasPort ? `:${entry.port}` : ''
+  const prefix = `${entry.protocol || 'http'}://${entry.ip}${port}`
+  const path = url.startsWith('/') ? url : `/${url}`
+
+  return `${prefix}${path}`
 }
 
 const readErrorPayload = async response => {
@@ -157,7 +179,7 @@ const wait = (ms, signal) => new Promise(resolve => {
   signal?.addEventListener('abort', cleanup, { once: true })
 })
 
-// 服务端会用新的 token 覆盖旧值，这里同步回 store 与桌面端的连接信息
+// 服务端会用新的 token 覆盖旧值，这里同步回 store、连接信息与磁盘上的服务器列表
 const syncRefreshedToken = newToken => {
   if (!newToken) return
 
@@ -167,6 +189,7 @@ const syncRefreshedToken = newToken => {
   if (newToken !== userStore.token) userStore.token = newToken
   if (globalStore.entry.token && newToken !== globalStore.entry.token) {
     globalStore.entry.token = newToken
+    persistRefreshedToken(newToken)
   }
 }
 
@@ -185,7 +208,7 @@ export async function connectSSE(url, { token, lang, lastEventID = 0, signal, on
   if (lang) headers['X-I18n-Lang'] = lang
   if (lastEventID) headers['Last-Event-ID'] = String(lastEventID)
 
-  const response = await getDesktop().net.fetch(url, {
+  const response = await getDesktop().net.fetch(resolveServerURL(url), {
     method: 'GET',
     headers,
     signal,

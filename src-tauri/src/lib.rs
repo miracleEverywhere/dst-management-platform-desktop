@@ -1,32 +1,127 @@
 //! 饥荒管理平台桌面壳（Tauri 版）
 //!
-//! 线 B-0 目标（最小可运行原型）：
-//! 1. 双窗口（entry / dashboard）：显隐切换与重载
-//! 2. 系统托盘：重新载入 / 打开 / 关于 / 退出
+//! 目标：
+//! 1. 三个窗口：entry（连接页）/ dashboard（主界面）/ tray-menu（托盘右键菜单）
+//! 2. 系统托盘：左键恢复「最近使用的窗口」，右键弹出自绘的现代菜单
 //! 3. 关闭窗口 = 隐藏到托盘，只有托盘「退出」才真正退出
 //! 4. 提供 renderer 需要的命令：show_window / reload_window / open_external / set_theme / app_version
-//!
-//! 尚未实现（见 AGENTS_WORK.md 的「未完成的工作」）：
-//! - 原生保存对话框 + Rust 流式下载 + 任务栏/程序坞进度（线 B）
-//! - 旧 Electron（electron-store）配置导入（线 B）
-//! - 窗口显示后的 force-navigate 强制跳转（需 on_page_load，线 B）
-//! - 托盘/程序坞的「关于」面板（当前只发事件，渲染层待接）
+//!    / download_file / tray_menu_action
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use tauri::{
     ipc::Channel,
-    menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, PhysicalPosition, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 const ENTRY: &str = "entry";
 const DASHBOARD: &str = "dashboard";
+const TRAY_MENU: &str = "tray-menu";
 const WINDOWS: [&str; 2] = [ENTRY, DASHBOARD];
+
+/// 托盘菜单窗口的尺寸（逻辑像素）。
+///
+/// 窗口比卡片大一圈：四周留 `TRAY_MENU_SHADOW_MARGIN` 给 CSS 投影，
+/// 否则投影会被窗口边界裁掉，看起来像卡片外圈多了一层"方块阴影"。
+/// 这三个常量与 src/views/tray-menu/index.vue 的 CSS（padding / 卡片尺寸）一一对应，
+/// 改一边必须改另一边。
+const TRAY_MENU_CARD_WIDTH: f64 = 216.0;
+const TRAY_MENU_CARD_HEIGHT: f64 = 228.0;
+const TRAY_MENU_SHADOW_MARGIN: f64 = 16.0;
+const TRAY_MENU_WIDTH: f64 = TRAY_MENU_CARD_WIDTH + TRAY_MENU_SHADOW_MARGIN * 2.0;
+const TRAY_MENU_HEIGHT: f64 = TRAY_MENU_CARD_HEIGHT + TRAY_MENU_SHADOW_MARGIN * 2.0;
 
 /// 只有显式退出（托盘 / 菜单 / 快捷键）时才允许窗口真正关闭
 static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// 最近一次获得焦点的主窗口（entry / dashboard）。
+/// 托盘「打开 / 重新载入」按它恢复，而不是永远恢复 entry。
+static LAST_WINDOW: Mutex<Option<String>> = Mutex::new(None);
+
+fn remember_window(label: &str) {
+    // 托盘菜单窗口不是「主窗口」，不参与恢复
+    if label == TRAY_MENU {
+        return;
+    }
+
+    if let Ok(mut last) = LAST_WINDOW.lock() {
+        *last = Some(label.to_string());
+    }
+}
+
+/// 当前应恢复的窗口：最近获得焦点的主窗口，取不到时回退到 entry
+fn last_window(app: &AppHandle) -> Option<WebviewWindow> {
+    let label = LAST_WINDOW
+        .lock()
+        .ok()
+        .and_then(|last| last.clone())
+        .unwrap_or_else(|| ENTRY.to_string());
+
+    app.get_webview_window(&label)
+        .or_else(|| app.get_webview_window(ENTRY))
+}
+
+fn hide_tray_menu(app: &AppHandle) {
+    if let Some(menu) = app.get_webview_window(TRAY_MENU) {
+        let _ = menu.hide();
+    }
+}
+
+/// 恢复「最近使用的窗口」（托盘左键 / 菜单「打开」）
+fn restore_last_window(app: &AppHandle) {
+    hide_tray_menu(app);
+
+    if let Some(window) = last_window(app) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn reload_last_window(app: &AppHandle) {
+    hide_tray_menu(app);
+
+    if let Some(window) = last_window(app) {
+        let _ = window.eval("window.location.reload()");
+    }
+}
+
+/// 托盘「关于」：用原生消息框。
+///
+/// 文案由渲染层按当前语言拼好传进来（`title` / `message`）；
+/// 没传就退回内置中文文案（macOS 应用菜单里点「关于」时就是这种情况）。
+fn show_about(app: &AppHandle, title: Option<String>, message: Option<String>) {
+    use tauri_plugin_dialog::DialogExt;
+
+    hide_tray_menu(app);
+
+    let version = app.package_info().version.to_string();
+    let title = title.unwrap_or_else(|| "关于".to_string());
+    let message = message.unwrap_or_else(|| {
+        format!("饥荒管理平台 DMP\n版本 v{version}\n\n远程管理饥荒联机版（DST）游戏服务器的桌面客户端")
+    });
+
+    app.dialog().message(message).title(title).show(|_| {});
+}
+
+/// 设置窗口标题（渲染层按「语言 + 版本号 + 是否有新版本」拼好再传进来）
+#[tauri::command]
+fn set_window_title(window: WebviewWindow, title: String) -> Result<(), String> {
+    window.set_title(&title).map_err(|error| error.to_string())
+}
+
+/// 设置托盘图标的 hover 提示（同样跟随语言与版本）
+#[tauri::command]
+fn set_tray_tooltip(app: AppHandle, tooltip: String) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string())?;
+    }
+
+    Ok(())
+}
 
 // ---------------------------------------------------------------------------
 // renderer 可调用的命令
@@ -57,6 +152,8 @@ fn show_window(
         .get_webview_window(&label)
         .ok_or_else(|| format!("窗口 {label} 不存在"))?;
 
+    hide_tray_menu(&app);
+
     for other in WINDOWS {
         if other == label.as_str() {
             continue;
@@ -79,6 +176,9 @@ fn show_window(
     target.show().map_err(|error| error.to_string())?;
     target.set_focus().map_err(|error| error.to_string())?;
 
+    // 记住用户真正在用的窗口，托盘「打开」按它恢复
+    remember_window(&label);
+
     Ok(())
 }
 
@@ -90,39 +190,54 @@ fn reload_window(window: WebviewWindow) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// 用系统默认浏览器打开链接
+/// 用系统默认浏览器打开链接。
+///
+/// 注意 **必须是 async 命令**：Tauri 的同步命令跑在主线程上，原先用
+/// `Command::status()` 等待 `cmd /C start` 退出，点一次「GitHub / 文档」就会
+/// 把整个窗口冻住好几秒。这里改为不等待子进程（spawn 后立刻返回）。
 #[tauri::command]
-fn open_external(url: String) -> Result<(), String> {
+async fn open_external(url: String) -> Result<(), String> {
     if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")) {
         return Err(format!("拒绝打开非 http(s)/mailto 链接: {url}"));
     }
 
-    #[cfg(target_os = "macos")]
-    let status = std::process::Command::new("open").arg(&url).status();
-
+    // Windows 走 rundll32 + FileProtocolHandler，直接进 ShellExecute：
+    // 不经过 cmd.exe，既不会把 URL 里的 `&` 当命令分隔符，也省掉 shell 启动开销。
     #[cfg(target_os = "windows")]
-    let status = std::process::Command::new("cmd")
-        .args(["/C", "start", "", &url])
-        .status();
+    let status = std::process::Command::new("rundll32")
+        .arg("url.dll,FileProtocolHandler")
+        .arg(&url)
+        .spawn();
+
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&url).spawn();
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let status = std::process::Command::new("xdg-open").arg(&url).status();
+    let status = std::process::Command::new("xdg-open").arg(&url).spawn();
 
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(format!("打开链接失败（退出码 {:?}）", status.code())),
-        Err(error) => Err(error.to_string()),
-    }
+    status.map(|_| ()).map_err(|error| error.to_string())
 }
 
-/// 切换原生窗口主题（对齐 Electron 的 nativeTheme.themeSource）
+/// 切换原生窗口主题（对齐 Electron 的 nativeTheme.themeSource）。
+///
+/// `system` 表示「跟随系统」：必须把窗口主题**清空**（`None`），这样 tao 会重新按
+/// 系统偏好推导主题，wry 再把 WebView2 的 `prefers-color-scheme` 同步过去。
+/// 之前这里只认 dark/light 并把 `system` 也当成 light/dark 写死，导致渲染层的
+/// `matchMedia('(prefers-color-scheme: dark)')` 被自己钉住 —— 一旦切过深色，
+/// 再选「跟随系统」也会永远是深色。
 #[tauri::command]
 fn set_theme(app: AppHandle, theme: String) -> Result<(), String> {
-    let dark = theme == "dark";
+    let theme = match theme.as_str() {
+        "dark" => Some(Theme::Dark),
+        "light" => Some(Theme::Light),
+        // 'system' 以及任何未知值都回到系统偏好
+        _ => None,
+    };
 
-    for label in WINDOWS {
+    // 托盘菜单窗口也要跟着主题走（它渲染在自己的 webview 里）
+    for label in WINDOWS.into_iter().chain(std::iter::once(TRAY_MENU)) {
         if let Some(window) = app.get_webview_window(label) {
-            let _ = window.set_theme(Some(if dark { Theme::Dark } else { Theme::Light }));
+            let _ = window.set_theme(theme);
         }
     }
 
@@ -133,6 +248,96 @@ fn set_theme(app: AppHandle, theme: String) -> Result<(), String> {
 #[tauri::command]
 fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
+}
+
+/// 把 `#RRGGBB` / `#RGB` 解析成 Windows 的 COLORREF（0x00BBGGRR）
+#[cfg(target_os = "windows")]
+fn parse_color_ref(value: &str) -> Option<u32> {
+    let hex = value.trim().trim_start_matches('#');
+
+    // 支持 #fff 这种三位简写（Vuetify 主题里的 light.surface 就是 '#fff'）
+    let expanded = match hex.len() {
+        3 => hex.chars().flat_map(|c| [c, c]).collect::<String>(),
+        6 => hex.to_string(),
+        _ => return None,
+    };
+
+    let red = u32::from_str_radix(&expanded[0..2], 16).ok()?;
+    let green = u32::from_str_radix(&expanded[2..4], 16).ok()?;
+    let blue = u32::from_str_radix(&expanded[4..6], 16).ok()?;
+
+    Some((blue << 16) | (green << 8) | red)
+}
+
+/// 让原生标题栏与页面顶栏同色，消除「标题栏一条、页面一条」的分割感。
+///
+/// 依赖 Windows 11（22000+）的 DWMWA_CAPTION_COLOR；更老的系统上调用会失败，
+/// 这时仍然由 `set_theme` 提供的深色/浅色标题栏兜底（不会报错给用户）。
+#[tauri::command]
+fn set_title_bar_colors(app: AppHandle, caption: String, text: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::ffi::c_void;
+
+        #[link(name = "dwmapi")]
+        extern "system" {
+            fn DwmSetWindowAttribute(
+                hwnd: *mut c_void,
+                attribute: u32,
+                value: *const c_void,
+                size: u32,
+            ) -> i32;
+        }
+
+        const DWMWA_BORDER_COLOR: u32 = 34;
+        const DWMWA_CAPTION_COLOR: u32 = 35;
+        const DWMWA_TEXT_COLOR: u32 = 36;
+
+        let caption_color =
+            parse_color_ref(&caption).ok_or_else(|| format!("非法标题栏颜色: {caption}"))?;
+        let text_color =
+            parse_color_ref(&text).ok_or_else(|| format!("非法标题栏文字颜色: {text}"))?;
+        let size = std::mem::size_of::<u32>() as u32;
+
+        for label in WINDOWS {
+            let Some(window) = app.get_webview_window(label) else {
+                continue;
+            };
+            let Ok(hwnd) = window.hwnd() else {
+                continue;
+            };
+            let hwnd = hwnd.0 as *mut c_void;
+
+            unsafe {
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_CAPTION_COLOR,
+                    &caption_color as *const u32 as *const c_void,
+                    size,
+                );
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_TEXT_COLOR,
+                    &text_color as *const u32 as *const c_void,
+                    size,
+                );
+                // 边框也刷成同色，去掉标题栏下面那条浅色分隔线
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    DWMWA_BORDER_COLOR,
+                    &caption_color as *const u32 as *const c_void,
+                    size,
+                );
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, caption, text);
+    }
+
+    Ok(())
 }
 
 /// 读取旧 Electron 版（electron-store）的配置，供首次启动时迁移服务器列表/主题/语言。
@@ -246,68 +451,147 @@ fn quit_app(app: &AppHandle) {
     app.exit(0);
 }
 
-fn visible_window(app: &AppHandle) -> Option<WebviewWindow> {
-    app.webview_windows()
-        .into_values()
-        .find(|window| window.is_visible().unwrap_or(false))
-}
-
 fn handle_menu_event(app: &AppHandle, id: &str) {
     match id {
-        "open" => {
-            if let Some(window) = app.get_webview_window(ENTRY) {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }
-        "reload" => {
-            if let Some(window) = visible_window(app) {
-                let _ = window.eval("window.location.reload()");
-            }
-        }
-        "about" => {
-            // TODO(线 B)：改为原生「关于」对话框；当前先发事件，渲染层可自行弹出提示
-            let _ = app.emit("about", app.package_info().version.to_string());
-        }
+        "open" => restore_last_window(app),
+        "reload" => reload_last_window(app),
+        "about" => show_about(app, None, None),
         "quit" => quit_app(app),
         _ => {}
     }
 }
 
+/// 把托盘事件里的 rect 统一换算成物理像素。
+///
+/// tauri::Rect 的 position / size 是 `Position` / `Size` 枚举，各平台可能给 Logical，
+/// 这里按窗口缩放比换算，避免高 DPI 下菜单跑到屏幕外。
+fn tray_rect_physical(rect: tauri::Rect, scale: f64) -> (f64, f64, f64) {
+    let (x, y) = match rect.position {
+        tauri::Position::Physical(position) => (position.x as f64, position.y as f64),
+        tauri::Position::Logical(position) => (position.x * scale, position.y * scale),
+    };
+
+    let width = match rect.size {
+        tauri::Size::Physical(size) => size.width as f64,
+        tauri::Size::Logical(size) => size.width * scale,
+    };
+
+    (x, y, width)
+}
+
+/// 在托盘图标正上方弹出右键菜单（再次右键则收起）。
+fn show_tray_menu(app: &AppHandle, rect: tauri::Rect) {
+    let Some(window) = app.get_webview_window(TRAY_MENU) else {
+        return;
+    };
+
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.hide();
+
+        return;
+    }
+
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let width = TRAY_MENU_WIDTH * scale;
+    let height = TRAY_MENU_HEIGHT * scale;
+    let margin = TRAY_MENU_SHADOW_MARGIN * scale;
+    let (icon_x, icon_y, icon_width) = tray_rect_physical(rect, scale);
+
+    // 窗口比卡片大一圈：按「卡片」的边而不是窗口的边来对齐 ——
+    // 卡片右边缘与图标右边缘对齐、卡片底边离图标 6px
+    let mut x = icon_x + icon_width - width + margin;
+    let mut y = icon_y - height + margin - 6.0 * scale;
+
+    if let Ok(Some(monitor)) = app.monitor_from_point(icon_x, icon_y) {
+        let area = monitor.work_area();
+        let left = area.position.x as f64;
+        let top = area.position.y as f64;
+        let right = left + area.size.width as f64;
+        let bottom = top + area.size.height as f64;
+        let edge = 4.0 * scale;
+
+        x = x.clamp(left + edge, (right - width - edge).max(left + edge));
+        y = y.clamp(top + edge, (bottom - height - edge).max(top + edge));
+    }
+
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
+/// 托盘图标：按主显示器的缩放比挑选最接近的位图。
+///
+/// 托盘图标在 Windows 上按 16 逻辑像素绘制，若只提供一张 32×32 的图，100% 缩放下
+/// 会被系统实时缩到 16×16（细节糊掉）；150% 缩放又需要 24×24。这里按
+/// `16 × scale_factor` 选择预先生成好的尺寸，避免运行期缩放。
+fn tray_icon_image(app: &AppHandle) -> tauri::Result<tauri::image::Image<'static>> {
+    let scale = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| monitor.scale_factor())
+        .unwrap_or(1.0);
+
+    let target = (16.0 * scale).round().clamp(16.0, 48.0) as u32;
+
+    let bytes: &'static [u8] = match target {
+        0..=16 => include_bytes!("../icons/tray-16.png"),
+        17..=20 => include_bytes!("../icons/tray-20.png"),
+        21..=24 => include_bytes!("../icons/tray-24.png"),
+        25..=32 => include_bytes!("../icons/tray-32.png"),
+        33..=40 => include_bytes!("../icons/tray-40.png"),
+        _ => include_bytes!("../icons/tray-48.png"),
+    };
+
+    tauri::image::Image::from_bytes(bytes)
+}
+
+/// 托盘菜单的动作（入口：tray-menu 窗口里的按钮）。
+#[tauri::command]
+fn tray_menu_action(
+    app: AppHandle,
+    action: String,
+    title: Option<String>,
+    message: Option<String>,
+) -> Result<(), String> {
+    match action.as_str() {
+        "open" => restore_last_window(&app),
+        "reload" => reload_last_window(&app),
+        "about" => show_about(&app, title, message),
+        "quit" => quit_app(&app),
+        "hide" => hide_tray_menu(&app),
+        other => return Err(format!("未知的托盘菜单动作: {other}")),
+    }
+
+    Ok(())
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let reload = MenuItemBuilder::with_id("reload", "    重新载入    ").build(app)?;
-    let open = MenuItemBuilder::with_id("open", "    打开").build(app)?;
-    let about = MenuItemBuilder::with_id("about", "    关于").build(app)?;
-    let quit = MenuItemBuilder::with_id("quit", "    退出").build(app)?;
+    let icon = tray_icon_image(app)?;
 
-    let menu = MenuBuilder::new(app)
-        .item(&reload)
-        .item(&open)
-        .item(&about)
-        .separator()
-        .item(&quit)
-        .build()?;
-
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-
+    // 注意：这里**不挂原生菜单**。
+    // 右键菜单改由自绘的 tray-menu 窗口渲染（圆角卡片 + 图标 + hover 高亮），
+    // 原生菜单在 Windows 上是系统样式，做不出这种观感。
     TrayIconBuilder::with_id("main-tray")
         // 使用彩色图标（默认非模板）；macOS 若要随浅/深色自动反色，可改用 icon_templated
         .icon(icon)
         .tooltip("饥荒管理平台")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| handle_menu_event(app, event.id.as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
+                button,
                 button_state: MouseButtonState::Up,
+                rect,
                 ..
             } = event
             {
                 let app = tray.app_handle();
-                if let Some(window) = app.get_webview_window(ENTRY) {
-                    let _ = window.show();
-                    let _ = window.set_focus();
+
+                match button {
+                    // 左键：恢复最近使用的窗口
+                    MouseButton::Left => restore_last_window(app),
+                    // 右键：弹出自绘菜单
+                    MouseButton::Right => show_tray_menu(app, rect),
+                    _ => {}
                 }
             }
         })
@@ -319,7 +603,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 /// macOS 需要标准的应用菜单（复制/粘贴/最小化/退出），Windows 保持无菜单栏以贴近 Electron 的 autoHideMenuBar
 #[cfg(target_os = "macos")]
 fn build_app_menu(app: &AppHandle) -> tauri::Result<()> {
-    use tauri::menu::PredefinedMenuItem;
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 
     let app_menu = SubmenuBuilder::new(app, "饥荒管理平台")
         .item(&PredefinedMenuItem::about(app, None, None)?)
@@ -401,6 +685,33 @@ fn create_windows(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// 托盘右键菜单窗口：无边框、透明、置顶、不进任务栏。
+///
+/// 启动时创建但保持隐藏，页面先加载完 —— 用户右键时可以直接 show（不会闪白）。
+fn create_tray_menu_window(app: &tauri::App) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, TRAY_MENU, WebviewUrl::App("index.html#/tray-menu".into()))
+        .title("")
+        .inner_size(TRAY_MENU_WIDTH, TRAY_MENU_HEIGHT)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .focused(false)
+        .initialization_script(concat!(
+            "if (!window.location.hash) {",
+            "  window.location.hash = '#/tray-menu';",
+            "}"
+        ))
+        .build()?;
+
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // 入口
 // ---------------------------------------------------------------------------
@@ -416,13 +727,18 @@ pub fn run() {
             open_external,
             set_theme,
             app_version,
+            set_title_bar_colors,
+            set_window_title,
+            set_tray_tooltip,
             download_file,
-            read_legacy_store
+            read_legacy_store,
+            tray_menu_action
         ])
         .setup(|app| {
             let handle = app.handle().clone();
 
             create_windows(app)?;
+            create_tray_menu_window(app)?;
             build_tray(&handle)?;
 
             #[cfg(target_os = "macos")]
@@ -431,14 +747,32 @@ pub fn run() {
             Ok(())
         })
         .on_menu_event(|app, event| handle_menu_event(app, event.id.as_ref()))
-        .on_window_event(|window, event| {
+        .on_window_event(|window, event| match event {
             // 关闭窗口 = 隐藏到托盘（对齐 Electron 版行为）
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            WindowEvent::CloseRequested { api, .. } => {
+                if window.label() == TRAY_MENU {
+                    // 托盘菜单不是真正的窗口：关闭即收起
+                    api.prevent_close();
+                    let _ = window.hide();
+
+                    return;
+                }
+
                 if !QUITTING.load(Ordering::Relaxed) {
                     api.prevent_close();
+                    // 记住用户关掉的是哪个窗口，托盘「打开」要恢复它
+                    remember_window(window.label());
                     let _ = window.hide();
                 }
             }
+            // 焦点即「最近使用的窗口」；托盘菜单失焦时自动收起
+            WindowEvent::Focused(true) => remember_window(window.label()),
+            WindowEvent::Focused(false) => {
+                if window.label() == TRAY_MENU {
+                    let _ = window.hide();
+                }
+            }
+            _ => {}
         })
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用失败");

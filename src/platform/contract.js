@@ -27,7 +27,10 @@
  * @property {() => void} dashboard 切到 dashboard 窗口
  * @property {() => void} entry 切回 entry 窗口
  * @property {() => void} reload 重载当前窗口
- * @property {(theme: 'light' | 'dark') => void} themeChange 切换原生主题
+ * @property {(theme: 'light' | 'dark' | 'system') => void} themeChange 切换原生主题；'system' 表示交还给系统偏好
+ * @property {(caption: string, text: string) => void} titleBarColors 让原生标题栏与页面背景同色
+ *           （Windows 11 生效；其它平台是空操作）
+ * @property {(title: string) => void} setTitle 设置当前窗口标题（渲染层按语言 + 版本号拼好）
  */
 
 /**
@@ -47,6 +50,18 @@
  */
 
 /**
+ * @typedef {Object} DesktopTrayApi
+ * @property {(action: 'open' | 'reload' | 'about' | 'quit' | 'hide', options?: { title?: string, message?: string }) => void} action
+ *           执行托盘菜单动作（'hide' 用于收起自绘的托盘菜单窗口；'about' 可带本地化文案）
+ * @property {(tooltip: string) => void} setTooltip 设置托盘图标的 hover 提示
+ */
+
+/**
+ * @typedef {Object} DesktopAppApi
+ * @property {() => Promise<string>} version 当前安装的应用版本（来自打包配置，如 "3.2.3"）
+ */
+
+/**
  * @typedef {Object} DesktopNetApi
  * @property {(axiosInstance: any) => any} attach 注入 axios 实例并返回自定义 adapter（不需要时返回 null）
  * @property {(url: string, init?: any) => Promise<any>} fetch 与桌面实现一致的 fetch（供 SSE、GitHub 检查更新等裸请求使用）
@@ -62,17 +77,21 @@
  * @property {DesktopBrowserApi} browser
  * @property {DesktopEventsApi} events
  * @property {DesktopNetApi} net
+ * @property {DesktopTrayApi} tray
+ * @property {DesktopAppApi} app
  * @property {() => Promise<void>} migrate 启动前的一次性数据迁移（Electron→Tauri 时导入旧配置）
  */
 
 // 契约方法清单：实现缺失时 index.js 会在开发态打印告警，避免"悄悄降级成 undefined"
 export const DESKTOP_CONTRACT = {
   store: ['get', 'set', 'delete', 'append', 'clear'],
-  window: ['dashboard', 'entry', 'reload', 'themeChange'],
+  window: ['dashboard', 'entry', 'reload', 'themeChange', 'titleBarColors', 'setTitle'],
   download: ['file'],
   browser: ['open'],
   events: ['onNavigate'],
   net: ['attach', 'fetch'],
+  tray: ['action', 'setTooltip'],
+  app: ['version'],
 }
 
 // 不属于分组、直接挂在门面上的方法

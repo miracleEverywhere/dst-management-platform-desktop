@@ -48,7 +48,8 @@ const isPositive = controlledComputed(() => props.change, () => Math.sign(props.
           <span class="text-h6 font-weight-semibold">{{ kFormatter(props.stats) }}</span>
           <div
             v-if="props.change"
-            :class="`${isPositive ? 'text-success' : 'text-error'} mt-1`"
+            class="mt-1"
+            :class="isPositive ? 'text-success' : 'text-error'"
           >
             <v-icon
               :icon="isPositive ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'"

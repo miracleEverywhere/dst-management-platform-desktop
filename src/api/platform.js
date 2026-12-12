@@ -31,8 +31,8 @@ export const selfUpdateStreamURL = ({ after } = {}) => {
 export default {
   overview: {
     url: `/platform/overview`,
-    get: async function (data) {
-      return await http.get(this.url, data)
+    get: async function (data, config) {
+      return await http.get(this.url, data, config)
     },
   },
   gameVersion: {
