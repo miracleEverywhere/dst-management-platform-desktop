@@ -775,6 +775,7 @@ export default {
           createTime: '创建时间',
           updateTime: '更新时间',
           subscriptions: '订阅数',
+          workshop: '在 Steam 创意工坊中查看',
         },
       },
       add: {

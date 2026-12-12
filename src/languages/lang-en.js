@@ -775,6 +775,7 @@ export default {
           createTime: 'Create Time',
           updateTime: 'Update Time',
           subscriptions: 'Subscriptions',
+          workshop: 'View in Steam Workshop',
         },
       },
       add: {

@@ -31,3 +31,4 @@ dist-ssr
 # 本地临时目录（cargo/cl 的中间文件）与一次性审计报告
 /.tmp/
 /.audit/
+/AGENTS_WORK.md
