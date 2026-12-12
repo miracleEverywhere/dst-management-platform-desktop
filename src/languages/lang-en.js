@@ -2459,6 +2459,8 @@ export default {
     mem: 'Mem',
     rooms: 'Rooms',
     worlds: 'Worlds',
+    autoRefreshOn: 'Auto refresh: on (click to pause)',
+    autoRefreshOff: 'Auto refresh: paused (click to resume)',
     ip: 'IP/Domain',
     port: 'Port',
     protocol: 'Protocol',

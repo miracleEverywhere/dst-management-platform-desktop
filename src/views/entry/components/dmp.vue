@@ -354,6 +354,11 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  // entry 页顶部的「自动刷新」开关：关闭时本卡片完全不发请求
+  autoRefresh: {
+    type: Boolean,
+    default: true,
+  },
 })
 
 
@@ -681,15 +686,23 @@ const getRoomBasic = () => {
 
 let intervalId = null
 
-// 一轮取数：多台服务器同时挂载时按 idx 错峰，避免所有卡片一起打请求
-const pollOnce = async () => {
+// 一轮取数：多台服务器同时挂载时按 idx 错峰，避免所有卡片一起打请求。
+// force=true 用于「进入页面时的首次取数」：自动刷新关掉时也要取这一次，
+// 否则卡片会停在 CPU 转圈、数据为空的初始态（「进入」按钮还会一直是禁用状态）。
+const pollOnce = async (force = false) => {
   if (!needContinue.value || !globalStore.entry.inEntry) return
+  if (!force && !props.autoRefresh) return
 
   await sleep(50 * props.idx)
 
   getCpuMemStatus()
   getRoomBasic()
 }
+
+// 重新打开自动刷新时立刻补一次，不用干等到下一个 5s 周期
+watch(() => props.autoRefresh, enabled => {
+  if (enabled && props.dmp.ip!==undefined && needContinue.value) pollOnce()
+})
 
 const cancelRequests = () => {
   if (intervalId) {
@@ -702,9 +715,11 @@ onMounted(() => {
   if (props.dmp.ip===undefined) return
   globalStore.entry.inEntry = true
 
-  // 挂载后立刻取一次：原先要等第一个 5s 轮询周期，进页面后卡片会空转好几秒
-  pollOnce()
-  intervalId = setInterval(pollOnce, 5000)
+  // 挂载后立刻取一次：原先要等第一个 5s 轮询周期，进页面后卡片会空转好几秒。
+  // 这一发不受自动刷新开关影响（关闭时也就只取这一次）
+  pollOnce(true)
+  // 包一层箭头函数，避免定时器回调把参数传进 force
+  intervalId = setInterval(() => pollOnce(), 5000)
 })
 
 
@@ -713,4 +728,3 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', cancelRequests)
 })
 </script>
-

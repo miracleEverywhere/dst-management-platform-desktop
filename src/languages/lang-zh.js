@@ -2459,6 +2459,8 @@ export default {
     mem: '内存',
     rooms: '房间',
     worlds: '世界',
+    autoRefreshOn: '自动刷新：开启（点击暂停）',
+    autoRefreshOff: '自动刷新：已暂停（点击开启）',
     ip: 'IP/域名',
     port: '端口',
     protocol: '协议',

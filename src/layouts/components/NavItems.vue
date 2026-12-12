@@ -131,26 +131,6 @@ const menus = [
   },
   {
     "id": 4,
-    "type": "link",
-    "section": "",
-    "title": "upload",
-    "to": "/upload",
-    "component": "upload/index",
-    "icon": "ri-contacts-book-upload-line",
-    "links": null,
-  },
-  {
-    "id": 5,
-    "type": "link",
-    "section": "",
-    "title": "install",
-    "to": "/install",
-    "component": "install/index",
-    "icon": "ri-import-line",
-    "links": null,
-  },
-  {
-    "id": 6,
     "type": "group",
     "section": "",
     "title": "tools",
@@ -159,7 +139,7 @@ const menus = [
     "icon": "ri-wrench-line",
     "links": [
       {
-        "id": 601,
+        "id": 401,
         "type": "link",
         "section": "",
         "title": "toolsBackup",
@@ -169,7 +149,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 602,
+        "id": 402,
         "type": "link",
         "section": "",
         "title": "toolsAnnounce",
@@ -179,7 +159,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 603,
+        "id": 403,
         "type": "link",
         "section": "",
         "title": "toolsMap",
@@ -189,7 +169,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 604,
+        "id": 404,
         "type": "link",
         "section": "",
         "title": "toolsToken",
@@ -199,7 +179,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 605,
+        "id": 405,
         "type": "link",
         "section": "",
         "title": "toolsSnapshot",
@@ -209,7 +189,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 606,
+        "id": 406,
         "type": "link",
         "section": "",
         "title": "toolsTmi",
@@ -219,7 +199,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 609,
+        "id": 409,
         "type": "link",
         "section": "",
         "title": "toolsAIDiagnosis",
@@ -230,7 +210,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 607,
+        "id": 407,
         "type": "link",
         "section": "",
         "title": "toolsAI",
@@ -240,7 +220,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 608,
+        "id": 408,
         "type": "link",
         "section": "",
         "title": "toolsRoomMetrics",
@@ -250,7 +230,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 610,
+        "id": 410,
         "type": "link",
         "section": "",
         "title": "toolsLobby",
@@ -262,7 +242,7 @@ const menus = [
     ],
   },
   {
-    "id": 7,
+    "id": 5,
     "type": "group",
     "section": "",
     "title": "logs",
@@ -271,7 +251,7 @@ const menus = [
     "icon": "ri-blogger-line",
     "links": [
       {
-        "id": 701,
+        "id": 501,
         "type": "link",
         "section": "",
         "title": "logsGame",
@@ -281,7 +261,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 702,
+        "id": 502,
         "type": "link",
         "section": "",
         "title": "logsChat",
@@ -291,7 +271,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 703,
+        "id": 503,
         "type": "link",
         "section": "",
         "title": "logsDownload",
@@ -301,7 +281,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 704,
+        "id": 504,
         "type": "link",
         "section": "",
         "title": "logsSteam",
@@ -311,7 +291,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 705,
+        "id": 505,
         "type": "link",
         "section": "",
         "title": "logsAccess",
@@ -321,7 +301,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 706,
+        "id": 506,
         "type": "link",
         "section": "",
         "title": "logsRuntime",
@@ -331,7 +311,7 @@ const menus = [
         "links": null,
       },
       {
-        "id": 707,
+        "id": 507,
         "type": "link",
         "section": "",
         "title": "logsClean",
@@ -341,6 +321,26 @@ const menus = [
         "links": null,
       },
     ],
+  },
+  {
+    "id": 6,
+    "type": "link",
+    "section": "",
+    "title": "upload",
+    "to": "/upload",
+    "component": "upload/index",
+    "icon": "ri-contacts-book-upload-line",
+    "links": null,
+  },
+  {
+    "id": 7,
+    "type": "link",
+    "section": "",
+    "title": "install",
+    "to": "/install",
+    "component": "install/index",
+    "icon": "ri-import-line",
+    "links": null,
   },
   {
     "id": 8,
