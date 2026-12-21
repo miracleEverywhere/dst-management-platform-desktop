@@ -20,9 +20,10 @@
     <!-- 👉 Footer: right content -->
     <span class="d-md-flex gap-x-4 text-primary d-none">
       <a
-        href="https://github.com/miracleEverywhere/pal-management-platform-api?tab=MIT-1-ov-file"
-        target="noopener noreferrer"
-      >MIT</a>
+        href="https://github.com/the-shop/mitnc/blob/main/LICENSE"
+        target="_blank"
+        rel="noopener noreferrer"
+      >MITNC-1.0</a>
       <a
         href="https://demos.themeselection.com/materio-vuetify-vuejs-admin-template/documentation/"
         target="noopener noreferrer"

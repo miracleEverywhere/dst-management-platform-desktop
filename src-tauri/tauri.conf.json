@@ -18,6 +18,7 @@
   "bundle": {
     "active": true,
     "copyright": "Miracle © 2026",
+    "licenseFile": "../LICENSE",
     "publisher": "Miracle",
     "category": "Utility",
     "shortDescription": "饥荒管理平台",

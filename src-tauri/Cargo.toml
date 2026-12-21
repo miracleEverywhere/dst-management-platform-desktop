@@ -4,7 +4,7 @@ version = "3.2.4"
 description = "饥荒管理平台桌面客户端"
 authors = ["Miracle"]
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-MITNC-1.0"
 homepage = "https://github.com/miracleEverywhere/dst-management-platform-desktop"
 rust-version = "1.77.2"
 
