@@ -306,7 +306,7 @@
       <v-col>
         <v-radio-group
           v-model="roomSettingForm.keepalive.enable"
-          v-tooltip="t('game.base.step4.form.restart.tip.name')"
+          v-tooltip="t('game.base.step4.form.keepalive.tip.name')"
           inline
           color="primary"
           class="mt-2"

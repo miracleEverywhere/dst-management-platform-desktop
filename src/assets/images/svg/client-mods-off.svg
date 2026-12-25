@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- 背景底色：深暗色调，营造饥荒式的压抑感 -->
+  <rect width="512" height="512" rx="40" fill="#1a1714" />
+  
+  <!-- 粗糙的手绘边框 -->
+  <rect width="492" height="492" x="10" y="10" rx="30" fill="none" stroke="#3a3028" stroke-width="8" stroke-dasharray="20 10" />
+
+  <!-- 背景荆棘与烟雾装饰 -->
+  <g opacity="0.7">
+    <!-- 四角荆棘 -->
+    <path d="M 50 50 Q 90 90 70 130 Q 100 110 120 130" fill="none" stroke="#3a3028" stroke-width="8" stroke-linecap="round" />
+    <path d="M 462 462 Q 422 422 442 382 Q 412 402 392 382" fill="none" stroke="#3a3028" stroke-width="8" stroke-linecap="round" />
+    <path d="M 462 50 Q 422 90 442 130 Q 412 110 392 130" fill="none" stroke="#3a3028" stroke-width="8" stroke-linecap="round" />
+    <path d="M 50 462 Q 90 422 70 382 Q 100 402 120 382" fill="none" stroke="#3a3028" stroke-width="8" stroke-linecap="round" />
+    
+    <!-- 烟雾 / 暗影效果 -->
+    <path d="M 80 400 Q 150 350 200 420 Q 250 480 300 420" fill="none" stroke="#3a3028" stroke-width="16" stroke-linecap="round" opacity="0.5" />
+    <path d="M 432 112 Q 362 162 312 92 Q 262 32 212 92" fill="none" stroke="#3a3028" stroke-width="16" stroke-linecap="round" opacity="0.5" />
+    
+    <!-- 漂浮的尘粒 -->
+    <circle cx="80" cy="120" r="3" fill="#3a3028" />
+    <circle cx="100" cy="90" r="5" fill="#3a3028" />
+    <circle cx="420" cy="400" r="4" fill="#3a3028" />
+    <circle cx="450" cy="380" r="2" fill="#3a3028" />
+    <circle cx="380" cy="450" r="6" fill="#3a3028" />
+    <circle cx="120" cy="420" r="4" fill="#3a3028" />
+  </g>
+
+  <!-- 拼图块投影（加深立体感和暗黑氛围） -->
+  <path d="M 156 156 L 230 156 C 230 126, 280 126, 280 156 L 356 156 L 356 230 C 386 230, 386 280, 356 280 L 356 356 L 280 356 C 280 386, 230 386, 230 356 L 156 356 L 156 280 C 126 280, 126 230, 156 230 Z" fill="#0d0a08" transform="translate(12, 12)" />
+
+  <!-- 核心元素：拼图块（代表 Mod） -->
+  <path d="M 156 156 L 230 156 C 230 126, 280 126, 280 156 L 356 156 L 356 230 C 386 230, 386 280, 356 280 L 356 356 L 280 356 C 280 386, 230 386, 230 356 L 156 356 L 156 280 C 126 280, 126 230, 156 230 Z" fill="#c9b48a" stroke="#0d0a08" stroke-width="16" stroke-linejoin="round" />
+  
+  <!-- 拼图块内部高光（做旧羊皮纸质感） -->
+  <path d="M 156 156 L 230 156 C 230 126, 280 126, 280 156 L 356 156 L 356 230 C 386 230, 386 280, 356 280 L 356 356 L 280 356 C 280 386, 230 386, 230 356 L 156 356 L 156 280 C 126 280, 126 230, 156 230 Z" fill="none" stroke="#e6d5b8" stroke-width="4" stroke-linejoin="round" transform="translate(-4, -4)" opacity="0.4" />
+
+  <!-- 拼图块表面的裂纹、缝线和做旧细节 -->
+  <g stroke="#0d0a08" stroke-linecap="round" stroke-linejoin="round">
+    <!-- 左上裂纹 -->
+    <path d="M 180 180 L 200 200 L 195 220" fill="none" stroke-width="6" />
+    <!-- 右下裂纹 -->
+    <path d="M 320 320 L 335 340 L 350 330" fill="none" stroke-width="6" />
+    <!-- 左下缝线 -->
+    <path d="M 180 330 L 195 345 M 195 330 L 180 345" fill="none" stroke-width="6" />
+    <!-- 右上缝线 -->
+    <path d="M 320 180 L 335 165 M 335 180 L 320 165" fill="none" stroke-width="6" />
+    <!-- 上下边缘的阴影线 -->
+    <path d="M 256 160 L 256 180" fill="none" stroke-width="6" />
+    <path d="M 256 350 L 256 370" fill="none" stroke-width="6" />
+  </g>
+
+  <!-- 中心元素：饥荒风格的骷髅头（强化 Mod 被诅咒/禁用的隐喻） -->
+  <g>
+    <!-- 头骨轮廓 -->
+    <path d="M 226 256 C 226 226, 286 226, 286 256 C 286 286, 270 296, 270 310 L 242 310 C 242 296, 226 286, 226 256 Z" fill="#e6d5b8" stroke="#0d0a08" stroke-width="10" stroke-linejoin="round" />
+    <!-- 左眼眶 -->
+    <circle cx="242" cy="256" r="10" fill="#0d0a08" />
+    <!-- 右眼眶 -->
+    <circle cx="270" cy="256" r="10" fill="#0d0a08" />
+    <!-- 眼眶中的暗红微光 -->
+    <circle cx="242" cy="256" r="3" fill="#8b1a1a" />
+    <circle cx="270" cy="256" r="3" fill="#8b1a1a" />
+    <!-- 鼻腔 -->
+    <path d="M 256 268 L 250 280 L 262 280 Z" fill="#0d0a08" />
+    <!-- 嘴部缝线 -->
+    <line x1="242" y1="295" x2="270" y2="295" stroke="#0d0a08" stroke-width="8" stroke-linecap="round" />
+    <line x1="248" y1="290" x2="248" y2="300" stroke="#0d0a08" stroke-width="6" stroke-linecap="round" />
+    <line x1="256" y1="290" x2="256" y2="300" stroke="#0d0a08" stroke-width="6" stroke-linecap="round" />
+    <line x1="264" y1="290" x2="264" y2="300" stroke="#0d0a08" stroke-width="6" stroke-linecap="round" />
+    <!-- 头骨上的裂纹 -->
+    <path d="M 226 240 L 235 245 L 230 255" fill="none" stroke="#0d0a08" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- 禁止符号（表示禁用）：粗粝手绘风格的红圈加斜杠 -->
+  <g>
+    <!-- 红色主圆圈 -->
+    <circle cx="256" cy="256" r="170" fill="none" stroke="#8b1a1a" stroke-width="24" stroke-linecap="round" />
+    <!-- 红色主斜杠 -->
+    <line x1="126" y1="126" x2="386" y2="386" stroke="#8b1a1a" stroke-width="24" stroke-linecap="round" />
+    
+    <!-- 粗糙的黑色草图叠层（强化饥荒的手绘炭笔质感） -->
+    <circle cx="256" cy="256" r="175" fill="none" stroke="#0d0a08" stroke-width="8" stroke-dasharray="25 15" stroke-linecap="round" />
+    <line x1="125" y1="125" x2="387" y2="387" stroke="#0d0a08" stroke-width="8" stroke-dasharray="25 15" stroke-linecap="round" />
+    
+    <!-- 红色高光线条（增加层次感） -->
+    <circle cx="256" cy="256" r="166" fill="none" stroke="#b03030" stroke-width="6" stroke-dasharray="40 60" stroke-linecap="round" />
+    <line x1="134" y1="134" x2="378" y2="378" stroke="#b03030" stroke-width="6" stroke-dasharray="40 60" stroke-linecap="round" />
+  </g>
+</svg>

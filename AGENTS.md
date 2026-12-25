@@ -201,7 +201,7 @@ ESLint enforces using these aliases — direct `@/assets/images`, `@/plugins/sto
 - **Semicolons**: never (`@stylistic/semi: 'error'` with `never`)
 - **Indentation**: 2 spaces
 - **Trailing commas**: always in multiline
-- **Case**: camelCase for JS/TS identifiers. Exception: `src/views/game/components/base/levelDataMap.js` and `src/views/game/components/mod/setting.vue` allow snake_case (DST game config data).
+- **Case**: camelCase for JS/TS identifiers. Exception: `src/views/game/components/base/levelDataMap.js` allows snake_case (DST game config data).
 - **Template component naming**: kebab-case (`vue/component-name-in-template-casing`)
 - **Component file naming**: must match component name (`vue/match-component-file-name`)
 - **Icons**: only `mdi` icons allowed (not `tabler-*`)

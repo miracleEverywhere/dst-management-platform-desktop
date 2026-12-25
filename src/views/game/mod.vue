@@ -8,13 +8,9 @@
       align-tabs="start"
       color="primary"
       show-arrows
-      @update:model-value="handleTabClick"
     >
       <v-tab value="Download">
         {{ t('game.mod.download.tabName') }}
-      </v-tab>
-      <v-tab value="Add">
-        {{ t('game.mod.add.tabName') }}
       </v-tab>
       <v-tab value="Setting">
         {{ t('game.mod.setting.tabName') }}
@@ -33,7 +29,7 @@
           <download />
         </v-container>
       </v-tabs-window-item>
-      <v-tabs-window-item value="Add">
+      <v-tabs-window-item value="Setting">
         <v-container
           fluid
           :height="calculateContainerSize()"
@@ -44,17 +40,6 @@
           <add />
         </v-container>
       </v-tabs-window-item>
-      <v-tabs-window-item value="Setting">
-        <v-container
-          fluid
-          :height="calculateContainerSize()"
-          width="100%"
-          class="w-100"
-          style="overflow-y: auto"
-        >
-          <setting :height="calculateContainerSize()-106" />
-        </v-container>
-      </v-tabs-window-item>
     </v-tabs-window>
   </check>
 </template>
@@ -63,10 +48,7 @@
 import { debounce } from "@/utils/tools"
 import Download from "@/views/game/components/mod/download.vue"
 import Add from "@/views/game/components/mod/add.vue"
-import Setting from "@/views/game/components/mod/setting.vue"
 import { useI18n } from "vue-i18n"
-import useGlobalStore from "@store/global.js"
-import useUserStore from "@store/user.js"
 
 
 onMounted(async () => {
@@ -85,19 +67,8 @@ onUnmounted(() => {
 })
 
 const { t } = useI18n()
-const globalStore = useGlobalStore()
-const userStore = useUserStore()
 const activeTabName = ref('Download')
 const otherHeight = 150
-
-const handleTabClick = tab => {
-  if (tab === "Add") {
-    // handleGetDownloadedMod()
-  }
-  if (tab=== "Setting") {
-    // handleGetModSetting()
-  }
-}
 
 const calculateContainerSize = () => {
   // 64(navbar) + 37(tab header) + 20(card padding) + 16(card padding) = 137
@@ -107,4 +78,3 @@ const calculateContainerSize = () => {
 
 const windowHeight = ref(window.innerHeight)
 </script>
-

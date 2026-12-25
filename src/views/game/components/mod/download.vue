@@ -94,6 +94,7 @@
 import ModInfo from "@/views/game/components/mod/modInfo.vue"
 import modApi from "@/api/mod"
 import { showSnackbar } from "@/utils/snackbar"
+import { addRecentModDownload } from "@/utils/recentModDownloads"
 import useGlobalStore from "@store/global.js"
 import { useI18n } from "vue-i18n"
 import { useDisplay } from "vuetify/framework"
@@ -229,6 +230,8 @@ const handleDownload = async mod => {
   try {
     const response = await modApi.download.post(reqForm)
 
+    // 桌面端没有登录用户，用当前连接服务器的 id 作为本地存储的归属键。
+    addRecentModDownload(globalStore.entry.id, mod)
     showSnackbar(response.message)
     ensureProgressPolling()
   } catch {
