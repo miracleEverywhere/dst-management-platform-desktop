@@ -3,7 +3,10 @@
     class="tray-menu"
     @click.self="close"
   >
-    <div class="tray-menu__card">
+    <div
+      v-if="!aboutVisible"
+      class="tray-menu__card"
+    >
       <div class="tray-menu__header">
         <img
           class="tray-menu__logo"
@@ -38,6 +41,84 @@
         <span class="tray-menu__label">{{ t(item.label) }}</span>
       </button>
     </div>
+
+    <v-dialog
+      v-model="aboutVisible"
+      width="600"
+      :scrim="false"
+      persistent
+    >
+      <v-card class="about-dialog">
+        <div class="about-dialog__header">
+          <img
+            class="about-dialog__logo"
+            src="/dmp.svg"
+            alt="DMP"
+          >
+          <div class="about-dialog__heading">
+            <div class="about-dialog__title">
+              {{ t('global.title') }}
+            </div>
+            <div class="about-dialog__version">
+              {{ t('tray.aboutVersion', { version: appVersion || '—' }) }}
+            </div>
+          </div>
+          <button
+            type="button"
+            class="about-dialog__close"
+            :aria-label="t('tray.close')"
+            @click="close"
+          >
+            <v-icon
+              icon="ri-close-line"
+              size="18"
+            />
+          </button>
+        </div>
+
+        <p class="about-dialog__description">
+          {{ t('tray.aboutDescription') }}
+        </p>
+
+        <button
+          type="button"
+          class="about-dialog__license-toggle"
+          :aria-expanded="licenseExpanded"
+          @click="licenseExpanded = !licenseExpanded"
+        >
+          <v-icon
+            icon="ri-article-line"
+            size="18"
+          />
+          <span class="about-dialog__license-label">
+            {{ t('tray.openSourceLicense') }}
+          </span>
+          <span class="about-dialog__license-id">MITNC-1.0</span>
+          <v-icon
+            :icon="licenseExpanded ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'"
+            size="20"
+          />
+        </button>
+
+        <div
+          v-if="licenseExpanded"
+          class="about-dialog__license"
+        >
+          <pre class="about-dialog__license-text">{{ licenseText }}</pre>
+        </div>
+
+        <div class="about-dialog__footer">
+          <v-btn
+            color="primary"
+            variant="flat"
+            size="small"
+            @click="close"
+          >
+            {{ t('tray.close') }}
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -45,6 +126,9 @@
 import { useI18n } from 'vue-i18n'
 import { getDesktop } from '@/platform'
 import { appVersion } from '@/utils/appInfo'
+
+// 直接读仓库根目录的 LICENSE，保证弹窗里展示的就是发布所依据的那一份协议
+import licenseText from '../../../LICENSE?raw'
 
 const { t } = useI18n()
 const desktop = getDesktop()
@@ -57,33 +141,44 @@ const items = [
   { action: 'quit', icon: 'ri-shut-down-line', label: 'tray.quit', danger: true },
 ]
 
-const run = action => {
-  // 「关于」是原生消息框：文案由这里按当前语言拼好传过去
-  if (action === 'about') {
-    desktop.tray.action(action, {
-      title: t('tray.about'),
-      message: t('tray.aboutMessage', { version: appVersion.value || '—' }),
-    })
+// 「关于」是托盘窗口放大后展示的应用内 dialog；窗口的缩放/居中由 Rust 负责
+const aboutVisible = ref(false)
+const licenseExpanded = ref(false)
 
-    return
-  }
+const run = action => desktop.tray.action(action)
 
-  desktop.tray.action(action)
+// 关闭弹窗（或收起菜单）：先复位本地状态，再让 Rust 隐藏窗口、恢复成菜单尺寸
+const close = () => {
+  aboutVisible.value = false
+  licenseExpanded.value = false
+  desktop.tray.action('hide')
 }
 
-// 点在卡片外的透明留白（投影区）上也要能收起菜单：那里还是窗口范围，不会触发失焦
-const close = () => desktop.tray.action('hide')
+const onShowAbout = () => {
+  licenseExpanded.value = false
+  aboutVisible.value = true
+}
+
+// 窗口被 Rust 收起后（失焦、再次右键、点了其它菜单项）也要把 dialog 状态复位
+const onResetTray = () => {
+  aboutVisible.value = false
+  licenseExpanded.value = false
+}
 
 const onKeydown = event => {
-  if (event.key === 'Escape') desktop.tray.action('hide')
+  if (event.key === 'Escape') close()
 }
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('dmp:show-about', onShowAbout)
+  window.addEventListener('dmp:tray-reset', onResetTray)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('dmp:show-about', onShowAbout)
+  window.removeEventListener('dmp:tray-reset', onResetTray)
 })
 </script>
 
@@ -201,5 +296,151 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * 「关于」dialog：窗口被 Rust 放大到 640×640 并居中后展示。
+ * 与 src-tauri/src/lib.rs 的 TRAY_ABOUT_WIDTH / TRAY_ABOUT_HEIGHT 对应。
+ */
+.about-dialog {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.about-dialog__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 0 22px;
+}
+
+.about-dialog__logo {
+  flex: 0 0 auto;
+  inline-size: 40px;
+  block-size: 40px;
+  object-fit: contain;
+}
+
+.about-dialog__heading {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.about-dialog__title {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.about-dialog__version {
+  margin-block-start: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.6;
+}
+
+.about-dialog__close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: background-color 0.12s ease;
+}
+
+.about-dialog__close:hover {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  opacity: 1;
+}
+
+.about-dialog__description {
+  flex: 0 0 auto;
+  margin: 14px 22px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  opacity: 0.75;
+}
+
+.about-dialog__license-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  block-size: 40px;
+  margin: 16px 22px 0;
+  padding: 0 12px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 10px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  color: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.about-dialog__license-toggle:hover {
+  background: rgba(var(--v-theme-primary), 0.1);
+}
+
+.about-dialog__license-label {
+  flex: 1 1 auto;
+  font-weight: 500;
+}
+
+.about-dialog__license-id {
+  flex: 0 0 auto;
+  margin-inline-end: 2px;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.about-dialog__license {
+  display: flex;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  margin: 10px 22px 0;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.about-dialog__license-text {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: 330px;
+  margin: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.about-dialog__footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding: 16px 22px 18px;
+}
+
+.about-dialog__footer .v-btn {
+  min-inline-size: 72px;
 }
 </style>

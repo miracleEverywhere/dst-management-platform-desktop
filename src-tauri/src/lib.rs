@@ -13,8 +13,8 @@ use std::sync::Mutex;
 use tauri::{
     ipc::Channel,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Manager, PhysicalPosition, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Theme, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
 const ENTRY: &str = "entry";
@@ -34,8 +34,19 @@ const TRAY_MENU_SHADOW_MARGIN: f64 = 16.0;
 const TRAY_MENU_WIDTH: f64 = TRAY_MENU_CARD_WIDTH + TRAY_MENU_SHADOW_MARGIN * 2.0;
 const TRAY_MENU_HEIGHT: f64 = TRAY_MENU_CARD_HEIGHT + TRAY_MENU_SHADOW_MARGIN * 2.0;
 
+/// 「关于」弹窗的窗口尺寸（逻辑像素）。
+///
+/// 「关于」不是原生消息框，而是把托盘窗口放大居中后展示的应用内 dialog：
+/// 空间要能放下版本信息与一份可滚动查看的完整开源协议。
+/// 与 src/views/tray-menu/index.vue 的 dialog 尺寸对应，改一边要同步另一边。
+const TRAY_ABOUT_WIDTH: f64 = 640.0;
+const TRAY_ABOUT_HEIGHT: f64 = 640.0;
+
 /// 只有显式退出（托盘 / 菜单 / 快捷键）时才允许窗口真正关闭
 static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// 「关于」dialog 是否正在显示：显示期间窗口失焦不自动收起（它是 dialog，不是菜单）
+static TRAY_ABOUT_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// 最近一次获得焦点的主窗口（entry / dashboard）。
 /// 托盘「打开 / 重新载入」按它恢复，而不是永远恢复 entry。
@@ -65,8 +76,14 @@ fn last_window(app: &AppHandle) -> Option<WebviewWindow> {
 }
 
 fn hide_tray_menu(app: &AppHandle) {
+    TRAY_ABOUT_OPEN.store(false, Ordering::Relaxed);
+
     if let Some(menu) = app.get_webview_window(TRAY_MENU) {
         let _ = menu.hide();
+        // 「关于」会把窗口放大并居中；收起后必须恢复成菜单尺寸，下次右键才按菜单位置定位
+        let _ = menu.set_size(LogicalSize::new(TRAY_MENU_WIDTH, TRAY_MENU_HEIGHT));
+        // 窗口只是 hide 没有销毁，通知页面复位 dialog 状态，下次右键回到菜单
+        let _ = menu.eval("window.dispatchEvent(new Event('dmp:tray-reset'))");
     }
 }
 
@@ -89,22 +106,44 @@ fn reload_last_window(app: &AppHandle) {
     }
 }
 
-/// 托盘「关于」：用原生消息框。
+/// 托盘「关于」：把托盘窗口放大并居中，通知页面打开应用内 dialog。
 ///
-/// 文案由渲染层按当前语言拼好传进来（`title` / `message`）；
-/// 没传就退回内置中文文案（macOS 应用菜单里点「关于」时就是这种情况）。
-fn show_about(app: &AppHandle, title: Option<String>, message: Option<String>) {
-    use tauri_plugin_dialog::DialogExt;
+/// 不用原生消息框：NSAlert 放不下完整协议也无法滚动，更做不出可展开的协议区块。
+/// 窗口在启动时就已加载好 tray-menu 页面，这里只需要缩放、居中、显示并派发事件。
+fn show_tray_about(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(TRAY_MENU) else {
+        return;
+    };
 
-    hide_tray_menu(app);
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten());
 
-    let version = app.package_info().version.to_string();
-    let title = title.unwrap_or_else(|| "关于".to_string());
-    let message = message.unwrap_or_else(|| {
-        format!("饥荒管理平台 DMP\n版本 v{version}\n\n远程管理饥荒联机版（DST）游戏服务器的桌面客户端")
-    });
+    let mut width = TRAY_ABOUT_WIDTH * scale;
+    let mut height = TRAY_ABOUT_HEIGHT * scale;
 
-    app.dialog().message(message).title(title).show(|_| {});
+    if let Some(monitor) = monitor {
+        let area = monitor.work_area();
+        let margin = 12.0 * scale;
+
+        // 小屏幕上不能超出工作区，否则弹窗会有一部分跑到屏幕外
+        width = width.min((area.size.width as f64 - margin * 2.0).max(1.0));
+        height = height.min((area.size.height as f64 - margin * 2.0).max(1.0));
+
+        let x = area.position.x as f64 + (area.size.width as f64 - width) / 2.0;
+        let y = area.position.y as f64 + (area.size.height as f64 - height) / 2.0;
+
+        let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    }
+
+    let _ = window.set_size(PhysicalSize::new(width.round() as u32, height.round() as u32));
+    TRAY_ABOUT_OPEN.store(true, Ordering::Relaxed);
+    let _ = window.show();
+    let _ = window.set_focus();
+    let _ = window.eval("window.dispatchEvent(new Event('dmp:show-about'))");
 }
 
 /// 设置窗口标题（渲染层按「语言 + 版本号 + 是否有新版本」拼好再传进来）
@@ -455,7 +494,7 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
     match id {
         "open" => restore_last_window(app),
         "reload" => reload_last_window(app),
-        "about" => show_about(app, None, None),
+        "about" => show_tray_about(app),
         "quit" => quit_app(app),
         _ => {}
     }
@@ -486,10 +525,14 @@ fn show_tray_menu(app: &AppHandle, rect: tauri::Rect) {
     };
 
     if window.is_visible().unwrap_or(false) {
-        let _ = window.hide();
+        hide_tray_menu(app);
 
         return;
     }
+
+    TRAY_ABOUT_OPEN.store(false, Ordering::Relaxed);
+    // 上一次打开的是「关于」时窗口被放大过，先恢复菜单尺寸再按菜单位置定位
+    let _ = window.set_size(LogicalSize::new(TRAY_MENU_WIDTH, TRAY_MENU_HEIGHT));
 
     let scale = window.scale_factor().unwrap_or(1.0);
     let width = TRAY_MENU_WIDTH * scale;
@@ -517,6 +560,7 @@ fn show_tray_menu(app: &AppHandle, rect: tauri::Rect) {
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = window.eval("window.dispatchEvent(new Event('dmp:tray-reset'))");
 }
 
 /// 托盘图标：按主显示器的缩放比挑选最接近的位图。
@@ -548,16 +592,11 @@ fn tray_icon_image(app: &AppHandle) -> tauri::Result<tauri::image::Image<'static
 
 /// 托盘菜单的动作（入口：tray-menu 窗口里的按钮）。
 #[tauri::command]
-fn tray_menu_action(
-    app: AppHandle,
-    action: String,
-    title: Option<String>,
-    message: Option<String>,
-) -> Result<(), String> {
+fn tray_menu_action(app: AppHandle, action: String) -> Result<(), String> {
     match action.as_str() {
         "open" => restore_last_window(&app),
         "reload" => reload_last_window(&app),
-        "about" => show_about(&app, title, message),
+        "about" => show_tray_about(&app),
         "quit" => quit_app(&app),
         "hide" => hide_tray_menu(&app),
         other => return Err(format!("未知的托盘菜单动作: {other}")),
@@ -753,7 +792,7 @@ pub fn run() {
                 if window.label() == TRAY_MENU {
                     // 托盘菜单不是真正的窗口：关闭即收起
                     api.prevent_close();
-                    let _ = window.hide();
+                    hide_tray_menu(window.app_handle());
 
                     return;
                 }
@@ -768,8 +807,9 @@ pub fn run() {
             // 焦点即「最近使用的窗口」；托盘菜单失焦时自动收起
             WindowEvent::Focused(true) => remember_window(window.label()),
             WindowEvent::Focused(false) => {
-                if window.label() == TRAY_MENU {
-                    let _ = window.hide();
+                // 「关于」dialog 展示期间不跟随失焦收起：用户可能要切窗口查看/复制协议
+                if window.label() == TRAY_MENU && !TRAY_ABOUT_OPEN.load(Ordering::Relaxed) {
+                    hide_tray_menu(window.app_handle());
                 }
             }
             _ => {}

@@ -62,7 +62,12 @@ export default defineConfig({
     // compression({
     //   algorithms: ['gzip'],
     // }),
-    ViteImageOptimizer(),
+    // 构建时跳过 dmp.svg 的 SVGO 优化：
+    // 该 logo 是嵌套 <svg> + <g transform> 的结构，SVGO 会把 <g> 上的 transform
+    // 合并到内层 <svg> 元素上；WebKit（macOS WKWebView）不支持嵌套 svg 的
+    // transform 属性，会把整个 logo 渲染成空白（Windows WebView2 正常）。
+    // 跳过优化、原样拷贝即可在两端都正常显示。
+    ViteImageOptimizer({ exclude: ['dmp.svg'] }),
     Components({
       dirs: ['src/@core/components', 'src/components'],
       dts: true,

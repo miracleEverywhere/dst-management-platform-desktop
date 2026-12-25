@@ -2577,6 +2577,9 @@ export default {
     about: '关于',
     quit: '退出',
     subtitle: '远程管理饥荒联机版服务器',
-    aboutMessage: '饥荒管理平台 DMP\n版本 v{version}\n\n远程管理饥荒联机版（DST）游戏服务器的桌面客户端',
+    aboutVersion: '版本 v{version}',
+    aboutDescription: '管理多个饥荒管理平台(DMP)的桌面客户端',
+    openSourceLicense: '开源协议',
+    close: '关闭',
   },
 }

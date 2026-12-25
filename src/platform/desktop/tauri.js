@@ -132,12 +132,12 @@ export const createTauriDesktop = () => ({
   tray: {
     /**
      * 托盘右键菜单（自绘窗口 #/tray-menu）里的按钮统一交给 Rust 处理：
-     * 先收起菜单，再执行「打开 / 重新载入 / 关于 / 退出」。
+     * 「打开 / 重新载入 / 退出」先收起菜单；「关于」由 Rust 把托盘窗口放大居中，
+     * 再派发事件让页面打开应用内 dialog。
      * @param {'open' | 'reload' | 'about' | 'quit' | 'hide'} name
-     * @param {{ title?: string, message?: string }} [options] 「关于」的本地化文案
      */
-    action(name, options = {}) {
-      invoke('tray_menu_action', { action: name, title: options.title, message: options.message })
+    action(name) {
+      invoke('tray_menu_action', { action: name })
     },
 
     // 托盘 hover 提示：跟随语言与版本号

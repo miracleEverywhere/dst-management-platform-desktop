@@ -51,8 +51,9 @@
 
 /**
  * @typedef {Object} DesktopTrayApi
- * @property {(action: 'open' | 'reload' | 'about' | 'quit' | 'hide', options?: { title?: string, message?: string }) => void} action
- *           执行托盘菜单动作（'hide' 用于收起自绘的托盘菜单窗口；'about' 可带本地化文案）
+ * @property {(action: 'open' | 'reload' | 'about' | 'quit' | 'hide') => void} action
+ *           执行托盘菜单动作（'hide' 用于收起自绘的托盘菜单窗口；'about' 由桌面壳把窗口
+ *           放大居中以展示应用内 dialog）
  * @property {(tooltip: string) => void} setTooltip 设置托盘图标的 hover 提示
  */
 

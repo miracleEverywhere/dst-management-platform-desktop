@@ -2575,6 +2575,9 @@ export default {
     about: 'About',
     quit: 'Quit',
     subtitle: 'Remote DST server manager',
-    aboutMessage: 'DMP\nVersion v{version}\n\nDesktop client for managing Don\'t Starve Together dedicated servers',
+    aboutVersion: 'Version v{version}',
+    aboutDescription: 'Desktop client for managing DMPs',
+    openSourceLicense: 'Open Source License',
+    close: 'Close',
   },
 }

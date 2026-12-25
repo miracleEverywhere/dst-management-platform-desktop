@@ -101,6 +101,17 @@ its logical size is duplicated in Rust (`TRAY_MENU_WIDTH` / `TRAY_MENU_HEIGHT`) 
 so change both together. Tauri has no `autoHideMenuBar` equivalent, so on Windows no application menu is
 installed. macOS keeps a standard app menu.
 
+「关于」不是原生消息框：`tray_menu_action('about')`（以及 macOS 帮助菜单里的 about）会调用
+`show_tray_about`，把同一个 `tray-menu` 窗口临时放大为 640×640 并居中，再派发 `dmp:show-about`
+让页面打开应用内 dialog。dialog 里的开源协议正文通过 `?raw` 直接导入仓库根目录的 `LICENSE`，
+不要复制一份文案。关闭或收起时 `hide_tray_menu` 把窗口恢复成 248×260 并派发 `dmp:tray-reset`；
+显示期间失焦不自动收起（`TRAY_ABOUT_OPEN`），由用户点「关闭」或按 Esc 结束。
+`TRAY_ABOUT_WIDTH` / `TRAY_ABOUT_HEIGHT` 与组件里的 dialog 尺寸一一对应，改一边要同步另一边。
+
+`public/dmp.svg` 从 `ViteImageOptimizer` 中 exclude：SVGO 会把 `<g transform>` 合并到内嵌的
+`<svg transform>` 上，WebKit（macOS WKWebView）不支持这种写法，会导致 logo 整块空白（Windows 的
+Chromium 正常）。不要把它加回优化。
+
 Capabilities live in `src-tauri/capabilities/default.json`; the HTTP scope is intentionally wide
 because server addresses are entered by the user at runtime. Note the patterns:
 `http://*:*/*` / `https://*:*/*` cover **host:port** addresses (all DMP servers are `ip:port`),
