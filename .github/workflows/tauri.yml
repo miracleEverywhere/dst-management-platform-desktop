@@ -1,7 +1,7 @@
 name: Build and Release Tauri App
 
 # 单一 Tauri 轨道（Electron 版已删除，见 AGENTS_WORK.md 第三轮）。
-# 打 tag（v*）或手动触发时，在 3 个目标（macOS arm64 / macOS x64 / Windows）上
+# 打 tag（v*）或手动触发时，在 2 个目标（macOS arm64 / Windows）上
 # 各自构建并上传到同一个 draft release。
 
 on:
@@ -21,9 +21,6 @@ jobs:
           - platform: macos-latest
             target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
           - platform: windows-latest
             target: ''
             # 只发布 NSIS 安装包；默认的 all 还会构建 WiX MSI，
@@ -76,3 +73,6 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+          # 中文 productName 用于安装后的应用名称，但 GitHub 资产名会剥离非 ASCII 前缀。
+          # 固定 ASCII 的 DMP-v 命名，避免再次出现只有下划线开头、缺少名称的文件。
+          assetNamePattern: 'DMP-v[version]-[platform]-[arch][setup][ext]'
