@@ -39,6 +39,9 @@ from components or views.
   `src/utils/sse.js` resolves them against the connected server (`resolveServerURL`) before calling
   `desktop.net.fetch`. Any new SSE endpoint gets the same treatment for free — do not bypass
   `utils/sse.js` with a bare `fetch`.
+- **Windows packaging is NSIS-only**: `src-tauri/tauri.windows.conf.json` pins `bundle.targets` to
+  `nsis` and CI passes `--bundles nsis`. Do not switch to Tauri's default `all` bundles: it also builds
+  an MSI with WiX, where the Chinese `productName` fails under the default cp1252 database code page.
 - **Theme**: `desktop.window.themeChange()` accepts `'light' | 'dark' | 'system'`; pass the
   *preference*, never the resolved `light`/`dark`. wry pushes the value into WebView2's
   `prefers-color-scheme`, so forcing a value pins the media query and breaks "follow system"

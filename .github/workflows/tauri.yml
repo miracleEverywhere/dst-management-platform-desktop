@@ -26,7 +26,9 @@ jobs:
             args: --target x86_64-apple-darwin
           - platform: windows-latest
             target: ''
-            args: ''
+            # 只发布 NSIS 安装包；默认的 all 还会构建 WiX MSI，
+            # 中文 productName 在 WiX 默认 1252 代码页下会报 LGHT0311。
+            args: --bundles nsis
 
     runs-on: ${{ matrix.platform }}
 
@@ -54,7 +56,7 @@ jobs:
           workspaces: ./src-tauri -> target
 
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       # 网络 adapter 的离线自检：不依赖 Rust 与真实服务端，能在编译前就发现序列化/头处理回归
       - name: Check Tauri axios adapter
