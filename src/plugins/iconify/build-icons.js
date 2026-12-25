@@ -12,6 +12,7 @@
  */
 import { promises as fs } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 // Installation: npm install --save-dev @iconify/tools @iconify/utils @iconify/json @iconify/iconify
 import { cleanupSVG, importDirectory, isEmptyColor, parseColors, runSVGO } from '@iconify/tools';
 import { getIcons, getIconsCSS, stringToIcon } from '@iconify/utils';
@@ -61,7 +62,7 @@ const sources = {
     ],
 };
 // File to save bundle to
-const target = join(__dirname, 'icons.css');
+const target = join(dirname(fileURLToPath(import.meta.url)), 'icons.css');
 (async function () {
     // Create directory for output if missing
     const dir = dirname(target);

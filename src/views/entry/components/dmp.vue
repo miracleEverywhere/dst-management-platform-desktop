@@ -354,6 +354,7 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+
   // entry 页顶部的「自动刷新」开关：关闭时本卡片完全不发请求
   autoRefresh: {
     type: Boolean,
@@ -718,6 +719,7 @@ onMounted(() => {
   // 挂载后立刻取一次：原先要等第一个 5s 轮询周期，进页面后卡片会空转好几秒。
   // 这一发不受自动刷新开关影响（关闭时也就只取这一次）
   pollOnce(true)
+
   // 包一层箭头函数，避免定时器回调把参数传进 force
   intervalId = setInterval(() => pollOnce(), 5000)
 })
